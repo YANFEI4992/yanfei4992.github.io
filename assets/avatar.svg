@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#101b2b"/>
+      <stop offset="38%" stop-color="#2a3a55"/>
+      <stop offset="66%" stop-color="#8b4a4a"/>
+      <stop offset="84%" stop-color="#d9743f"/>
+      <stop offset="100%" stop-color="#f2a65a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="100%" r="70%">
+      <stop offset="0%" stop-color="#ffd39b" stop-opacity=".85"/>
+      <stop offset="60%" stop-color="#ff9a5c" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#ff9a5c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="300" height="300" fill="url(#sky)"/>
+  <rect y="120" width="300" height="180" fill="url(#glow)"/>
+
+  <!-- 远山 -->
+  <path d="M0 232 L54 196 L96 218 L140 186 L196 222 L240 200 L300 230 L300 300 L0 300 Z"
+        fill="#1a2231" opacity=".85"/>
+  <!-- 近山 -->
+  <path d="M0 258 L70 236 L120 254 L178 232 L236 256 L300 244 L300 300 L0 300 Z"
+        fill="#0e1420"/>
+
+  <!-- 站着的小人（背对） -->
+  <g fill="#0a0f18">
+    <circle cx="150" cy="214" r="11"/>
+    <path d="M150 226 c-13 0 -21 9 -23 22 l-4 30 h8 l3 -24 l2 24 h5 l2 -22 l2 22 h5 l2 -24 l3 24 h8 l-4 -30 c-2 -13 -10 -22 -21 -22 z"/>
+  </g>
+
+  <!-- 风 -->
+  <g stroke="#ffe3bd" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round">
+    <path d="M196 200 q18 -6 34 0"/>
+    <path d="M206 212 q14 -5 26 0"/>
+  </g>
+</svg>

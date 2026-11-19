@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MLP 学习参数的实现与可视化 · 张鑫雨的树洞</title>
+<link rel="icon" href="../assets/avatar.jpg">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-page="posts" data-root="../">
+
+<main class="main">
+  <div class="crumb"><a href="../index.html">首页</a> / <a href="../posts.html">文章</a></div>
+
+  <div class="cards">
+    <div class="card post">
+      <h1>MLP 学习参数的实现与可视化</h1>
+      <div class="meta">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>2026/11/19</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2.5h8A1.5 1.5 0 0 1 21 10v7.5A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5Z"/></svg>作业 · 第二次</span>
+      </div>
+
+      <div class="prose">
+        <p>这份作业要求写清楚三件事：<strong>MLP 是怎么学参数的、我们怎么把它实现出来、学的过程怎么看见</strong>。所以下面既放公式，也放能跑的代码，最后还有一块直接在页面上训练的演示——不是截图，是你刷新一下它就在动的那个东西。</p>
+
+        <h2>一、要解决的问题与数据</h2>
+        <p>多层的感知机（Multilayer Perceptron）本质是一个嵌套的函数：输入向量经过若干次「线性变换 + 非线性压缩」，最后输出一个预测值。所谓「学习参数」，就是让这些矩阵和偏置慢慢变成一组能把数据分开的数。</p>
+        <p>难点不在结构，在<strong>怎么知道该往哪个方向调</strong>。答案就是反向传播：损失对每个参数的偏导。</p>
+
+        <h3>用的数据：两个半月（two moons）</h3>
+        <p>用双月数据集，因为它是线性不可分的——一条直线怎么画都分不开，正好说明为什么必须要有隐藏层和非线性激活。</p>
+        <p>生成方式：第一类点沿上半圆分布，第二类点沿下半圆分布，各加一点高斯噪声。</p>
+<pre><code>theta = pi * i / (n/2 - 1)
+x1 = ( cos(theta) + noise,  sin(theta) + noise )        # 类别 1
+x0 = ( 1 - cos(theta) + noise, 0.5 - sin(theta) + noise )  # 类别 0</code></pre>
+
+        <h2>二、网络结构：2 → 16 → 1</h2>
+        <p>输入两维（x, y），一个 16 个神经元的隐藏层，输出一个标量。加上偏置，参数总量是 <code>2×16 + 16 + 16×1 + 1 = 65</code> 个。</p>
+        <blockquote>隐藏层宽度决定了模型能画出多复杂的边界。太窄（比如 2 个单元）拟合不了双月，太宽则容易记住噪声。</blockquote>
+
+        <h2>三、前向传播</h2>
+        <p>记输入为 x，第一层权重 W¹、偏置 b¹，第二层 W²、b²：</p>
+<pre><code>z1 = W1 · x + b1
+a1 = tanh(z1)
+z2 = W2 · a1 + b2
+p  = sigmoid(z2)</code></pre>
+        <p>p 就是「这个点属于类别 1 的概率」，取值在 0 到 1 之间。</p>
+
+        <h2>四、激活函数为什么选 tanh</h2>
+        <p>ReLU 快，但在这种二维小数据上，它的分段线性会让决策边界出现很多生硬的折角。tanh 是光滑的、以 0 为中心、导数 <code>1 - tanh²</code> 好算，画出来的边界是一条弯曲的软线，更接近我们想要的「概率场」。</p>
+        <p>输出层必须用 sigmoid，因为我们要的是一个概率，而不是任意实数。</p>
+
+        <h2>五、损失函数：二元交叉熵</h2>
+        <pre><code>L = -1/n · Σ [ y·log(p) + (1-y)·log(1-p) ]</code></pre>
+        <p>为什么不用平方误差？因为交叉熵对「很有把握但答错」的惩罚是爆炸性的，梯度不会在错误方向上饱和；配合 sigmoid，导数还能化简成非常干净的形式（下一节）。</p>
+        <p>实现时务必把 p 裁剪到 <code>[1e-7, 1-1e-7]</code>，否则 <code>log(0)</code> 会给你一个 <code>-inf</code>，然后整个权重矩阵变成 NaN，训练从此不会再有动静。</p>
+
+        <h2>六、反向传播：把链式法则拆开</h2>
+        <p>核心只有四步，从上往下传：</p>
+<pre><code>dz2 = (p - y) / n
+dW2 = a1ᵀ · dz2        db2 = Σ dz2
+da1 = dz2 · W2ᵀ
+dz1 = da1 · (1 - a1²)
+dW1 = xᵀ · dz1         db1 = Σ dz1</code></pre>
+        <p>第一行之所以这么简洁，正是因为「sigmoid + 交叉熵」这对组合的导数刚好抵消成了一个差值 <code>(p - y)</code>。这也是深度学习里一个反复出现的模式：<em>损失函数和输出激活要配套选</em>。</p>
+
+        <h2>七、参数初始化：为什么不能全零</h2>
+        <p>如果所有隐藏单元从同一个值出发，它们的梯度会完全一样，更新以后还是一样——16 个神经元退化成一个。这叫对称性问题。</p>
+        <p>做法是随机初始化，并且让方差随输入维度缩小：<code>W ~ N(0, 2/fan_in)</code>（He 初始化）。太大则激活值饱和在 ±1，梯度接近 0；太小则信号每层衰减一半，深一点的网络根本学不动。</p>
+
+        <h2>八、学习率：太大和太小各长什么样</h2>
+        <p>学习率是把梯度变成位移的系数：<code>θ ← θ - η·∂L/∂θ</code>。</p>
+        <ul>
+          <li><strong>太小（0.01）</strong>：损失曲线很长一段几乎是平的，看起来像「没在学」，其实是在爬。</li>
+          <li><strong>合适（0.1~0.3）</strong>：几十个 epoch 内掉到 0.1 以下，边界跟着收拢。</li>
+          <li><strong>太大（&gt;1）</strong>：损失会上下震荡，甚至越来越大——直接跳过了谷底。</li>
+        </ul>
+        <p>下面的演示里可以拖动滑块亲手试一下，这是最快建立直觉的方式。</p>
+
+        <h2>九、完整实现（numpy，60 行）</h2>
+<pre><code>import numpy as np
+
+def init(n_in, n_h):
+    return {
+        "W1": np.random.randn(n_in, n_h) * np.sqrt(2 / n_in),
+        "b1": np.zeros(n_h),
+        "W2": np.random.randn(n_h, 1) * np.sqrt(2 / n_h),
+        "b2": np.zeros(1),
+    }
+
+def forward(P, X):
+    a1 = np.tanh(X @ P["W1"] + P["b1"])
+    z2 = a1 @ P["W2"] + P["b2"]
+    p  = 1 / (1 + np.exp(-z2))
+    return a1, p
+
+def loss_of(p, y):
+    p = np.clip(p, 1e-7, 1 - 1e-7)
+    return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
+
+def backward(P, X, y, a1, p):
+    n = len(X)
+    dz2 = (p - y) / n
+    g = {}
+    g["W2"] = a1.T @ dz2
+    g["b2"] = dz2.sum(axis=0)
+    da1 = dz2 @ P["W2"].T
+    dz1 = da1 * (1 - a1 ** 2)
+    g["W1"] = X.T @ dz1
+    g["b1"] = dz1.sum(axis=0)
+    return g
+
+def step(P, g, lr):
+    for k in P:
+        P[k] -= lr * g[k]</code></pre>
+        <p>四十几行就是一个能训练的网络。没有框架，也就没有地方藏错误。</p>
+
+        <h2>十、训练循环</h2>
+        <p>这里用全批量梯度下降（每次用全部 240 个样本算一次梯度）。批量小、数据小，全批量最稳，也最好画曲线。</p>
+<pre><code>for epoch in range(600):
+    a1, p = forward(P, X)
+    L = loss_of(p, y)
+    g = backward(P, X, y, a1, p)
+    step(P, g, lr=0.15)
+    hist.append(L)</code></pre>
+
+        <h2>十一、可视化一：决策边界</h2>
+        <p>把平面切成 6 像素的小格，每一格都喂进网络问一次「这里属于哪一类」，再把概率映射成颜色。深蓝是 0，浅橙是 1，中间那条模糊的过渡带就是<strong>决策边界</strong>。</p>
+        <p>训练刚开始时它是一片噪声般的糊色，几十个 epoch 之后会自己弯成一个能塞进两个半月的形状——这个「自己长出来」的过程，比任何一条曲线都直观。</p>
+
+        <h2>十二、可视化二：损失曲线</h2>
+        <p>横轴是 epoch，纵轴是交叉熵。健康的曲线是这样的：先陡降一段（网络在学大方向），然后变成缓慢的锯齿状下降（在调细节），最后贴近水平但不下到 0（因为数据本身有噪声，写到 0 就是过拟合了）。</p>
+        <p>如果曲线一路往上，别怀疑，九成是学习率太大。</p>
+
+        <h2>十三、可视化三：隐藏单元在学什么</h2>
+        <p>把 W¹ 的每一行看成二维平面上的一个方向向量，16 个单元就是 16 条方向线。它们大多会均匀地铺满一周——网络自己把空间分成 16 个扇区，每个单元负责一片。</p>
+        <p>可以把它想成「16 个评委各自拿一把尺子量这个点在哪一侧」，最后输出层根据 16 个票数加权决定结果。这也是为什么单个隐藏单元的边界是直的，组合起来却是弯的。</p>
+
+        <h2>十四、亲手跑一遍</h2>
+        <p>下面这块是<strong>真的在训练</strong>：每一帧跑 6 个 epoch，用的是和上面代码同样的公式。左图是决策边界和数据点，右图是损失曲线，下面一行实时显示 epoch、loss 和准确率。</p>
+
+        <div class="demo">
+          <figure>
+            <canvas id="cv-boundary"></canvas>
+            <figcaption>决策边界（颜色 = P(y=1)）</figcaption>
+          </figure>
+          <figure>
+            <canvas id="cv-loss"></canvas>
+            <figcaption>训练损失</figcaption>
+          </figure>
+        </div>
+
+        <div class="controls">
+          <button id="mlp-toggle">暂停</button>
+          <button id="mlp-reset">重新训练</button>
+          <label>学习率 <input id="mlp-lr" type="range" min="0.01" max="0.8" step="0.01" value="0.15"> <span id="mlp-lr-val" style="font-family:var(--mono)">0.15</span></label>
+          <label>隐藏单元
+            <select id="mlp-h">
+              <option value="4">4</option>
+              <option value="8">8</option>
+              <option value="16" selected>16</option>
+              <option value="32">32</option>
+            </select>
+          </label>
+        </div>
+        <div class="stat" id="mlp-stat">epoch 0　loss —　acc —</div>
+
+        <h2>十五、踩过的坑与结论</h2>
+        <ul>
+          <li><strong>NaN 传染</strong>：一开始没裁 p，某个样本被预测成 0，<code>log(0)</code> 直接让整组权重变 NaN，界面上表现为画面突然全白。裁一下就没事了。</li>
+          <li><strong>忘记除以 n</strong>：梯度大了一个数量级，学习率看起来「怎么调都炸」，其实是梯度写错了。</li>
+          <li><strong>全零初始化</strong>：训练能跑，损失也能降，但 16 个单元学到的方向完全一样，等于只有 1 个单元在工作。</li>
+          <li><strong>只看准确率</strong>：准确率到 99% 以后就再也不动了，看不出还在不在学。损失曲线才是仪表盘。</li>
+        </ul>
+
+        <h3>最后，一句话总结</h3>
+        <p>MLP 的学习过程可以压缩成一句话：<strong>前向传播给出预测，损失函数给出「差多少」，反向传播给出「每个参数该负责多少」，梯度下降沿着这个方向挪一步，重复。</strong></p>
+        <p>把这四件事分开实现、分别可视化之后，那些抽象的公式就变成了屏幕上会动的东西——这是这次作业最大的收获。</p>
+      </div>
+
+      <div class="post-foot">
+        <a href="../posts.html">← 回到文章列表</a>
+        <span>第二次作业 · 2026 秋</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../assets/shell.js"></script>
+<script src="../assets/mlp-demo.js"></script>
+</body>
+</html>
