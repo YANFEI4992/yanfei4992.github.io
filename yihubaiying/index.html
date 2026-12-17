@@ -212,6 +212,12 @@
   .music-head button:hover{color:var(--ink)}
   .music-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000}
   .music-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .music-tabs{display:flex;border-bottom:1px solid var(--line)}
+  .music-tabs button{flex:1;background:none;border:none;border-right:1px solid var(--line);color:var(--faint);
+    font-family:inherit;font-size:12px;letter-spacing:.12em;padding:9px 0;cursor:pointer;transition:color .25s,background .25s}
+  .music-tabs button:last-child{border-right:none}
+  .music-tabs button:hover{color:var(--ink)}
+  .music-tabs button.on{color:var(--ink);background:rgba(200,160,74,.10)}
 
   @media (max-width:520px){
     p.line{line-height:1.95}
@@ -246,8 +252,13 @@
 <div class="music">
   <div class="music-panel" id="musicPanel" hidden>
     <div class="music-head">
-      <span>薛之谦 · 精选合集</span>
+      <span id="musicTitle">薛之谦 · 精选合集</span>
       <button id="musicClose" aria-label="关闭">×</button>
+    </div>
+    <div class="music-tabs" id="musicTabs">
+      <button data-track="mix" class="on">精选合集</button>
+      <button data-track="big">大折磨</button>
+      <button data-track="small">小折磨</button>
     </div>
     <div class="music-frame" id="musicFrame"></div>
   </div>
@@ -1074,18 +1085,46 @@
   var mPanel = document.getElementById("musicPanel");
   var mFrame = document.getElementById("musicFrame");
   var mClose = document.getElementById("musicClose");
-  var musicLoaded = false;
+  var mTabs = document.getElementById("musicTabs");
+  var mTitle = document.getElementById("musicTitle");
+  var musicFrameEl = null;
+  var TRACKS = {
+    mix:   { title: "薛之谦 · 精选合集",
+             src: "https://player.bilibili.com/player.html?bvid=BV1WHFdz1Er5&page=1&autoplay=0&danmaku=0&high_quality=1" },
+    big:   { title: "薛之谦 ·《折磨》demo（大折磨）",
+             src: "https://player.bilibili.com/player.html?bvid=BV1FDC4zKEF3&page=1&autoplay=0&danmaku=0&high_quality=1" },
+    small: { title: "薛之谦 ·《折磨》demo（小折磨）",
+             src: "https://player.bilibili.com/player.html?bvid=BV1FDC4zKEF3&page=2&autoplay=0&danmaku=0&high_quality=1" }
+  };
+  var curTrack = "mix";
+
+  function loadTrack(key){
+    var t = TRACKS[key];
+    if (!t) return;
+    curTrack = key;
+    if (!musicFrameEl){
+      musicFrameEl = document.createElement("iframe");
+      musicFrameEl.allowFullscreen = true;
+      musicFrameEl.setAttribute("scrolling", "no");
+      musicFrameEl.setAttribute("frameborder", "0");
+      mFrame.appendChild(musicFrameEl);
+    }
+    if (musicFrameEl.src !== t.src) musicFrameEl.src = t.src;
+    mTitle.textContent = t.title;
+    var btns = mTabs.querySelectorAll("button");
+    for (var i = 0; i < btns.length; i++){
+      btns[i].classList.toggle("on", btns[i].getAttribute("data-track") === key);
+    }
+  }
+
+  mTabs.onclick = function(e){
+    var b = e.target;
+    while (b && b !== mTabs && b.tagName !== "BUTTON") b = b.parentNode;
+    if (b && b !== mTabs && b.getAttribute("data-track")) loadTrack(b.getAttribute("data-track"));
+  };
 
   function openMusic(){
-    if (!musicLoaded){
-      var f = document.createElement("iframe");
-      f.src = "https://player.bilibili.com/player.html?bvid=BV1WHFdz1Er5&page=1&autoplay=0&danmaku=0&high_quality=1";
-      f.allowFullscreen = true;
-      f.setAttribute("scrolling", "no");
-      f.setAttribute("frameborder", "0");
-      mFrame.appendChild(f);
-      musicLoaded = true;
-    }
+    loadTrack(curTrack);
     mPanel.hidden = false;
     mBtn.textContent = "♫ 收起音乐";
   }
