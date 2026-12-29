@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>特征提取实验室</title>
+<style>
+:root{
+  --bg:#070c16; --panel:rgba(14,26,47,.75); --line:rgba(120,170,230,.16);
+  --txt:#dbe6f7; --dim:#8296b4; --teal:#5eead4; --amber:#fbbf24; --red:#fb7185;
+  --sans:"Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --mono:Consolas,"Cascadia Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0;padding:18px;color:var(--txt);font-family:var(--sans);
+  background:
+    radial-gradient(1000px 600px at 50% -10%,#12234a 0%,#070c16 62%) fixed,
+    #070c16;
+  display:flex;align-items:center;justify-content:center;min-height:100vh;
+}
+#app{width:min(980px,100%);position:relative}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:18px;letter-spacing:1px;color:#e9f1ff}
+.brand .sub{font-size:10px;color:#5a7196;letter-spacing:2.5px;margin-left:8px;font-weight:400;font-family:var(--mono)}
+.stats{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stat{display:flex;flex-direction:column;align-items:center;min-width:52px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 10px}
+.stat label{font-size:10px;color:var(--dim);letter-spacing:1.5px}
+.stat b{font-family:var(--mono);font-size:17px;color:#e9f1ff;line-height:1.25}
+#snd,#again{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--dim);cursor:pointer;font-size:15px;font-family:var(--sans)}
+#snd:hover,#again:hover{color:var(--teal);border-color:var(--teal)}
+#prompt{font-size:15px;color:#cfe2fb;margin:4px 2px 8px;letter-spacing:.5px;min-height:22px}
+#prompt .pt{color:var(--teal);font-family:var(--mono);font-size:12px;letter-spacing:2px;margin-right:10px;border:1px solid rgba(94,234,212,.3);padding:2px 7px;border-radius:5px}
+#timerwrap{height:4px;background:rgba(120,170,230,.12);border-radius:2px;overflow:hidden;margin-bottom:8px}
+#timer{height:100%;width:0%;background:#5eead4;border-radius:2px}
+#stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0a1220;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+#cv{display:block;width:100%;aspect-ratio:800/440;cursor:crosshair;touch-action:manipulation}
+#stage.shake{animation:shk .28s}
+@keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px;text-align:center;
+  background:radial-gradient(560px 380px at 50% 42%,rgba(17,34,66,.93),rgba(5,9,18,.97));border-radius:14px;z-index:5}
+.hidden{display:none!important}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:3px;color:var(--teal);opacity:.85}
+.overlay h1{margin:0;font-size:40px;letter-spacing:3px;
+  background:linear-gradient(120deg,#eaf2ff,#8fd8ff 55%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.overlay h2{margin:0;font-size:28px;letter-spacing:2px;color:#e9f1ff}
+.tag{margin:0;color:#9db3d3;font-size:14px;letter-spacing:.5px;max-width:560px}
+.btn{border:1px solid rgba(120,190,255,.35);background:rgba(20,38,70,.7);color:#dbe6f7;padding:11px 24px;border-radius:10px;font-size:15px;cursor:pointer;font-family:var(--sans);transition:.15s}
+.btn:hover{background:rgba(34,64,110,.95);border-color:var(--teal)}
+.btn.primary{background:linear-gradient(135deg,#0e7a6b,#1c9c88);border-color:var(--teal);color:#eafffb;font-weight:700;box-shadow:0 0 26px rgba(94,234,212,.22)}
+.btn.primary:hover{filter:brightness(1.12)}
+.key{font-family:var(--mono);font-size:11px;opacity:.7;margin-left:8px}
+.howto{max-width:520px;width:100%;text-align:left;font-size:13px;color:#a9bddb;background:rgba(10,20,38,.5);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.howto summary{cursor:pointer;color:#8fd8ff;font-size:13px;outline:none}
+.howto ul{margin:8px 0 4px;padding-left:18px;line-height:1.8}
+.howto b{color:var(--amber)}
+.best{font-size:13px;color:var(--dim)}
+.best b{font-family:var(--mono);color:var(--teal);font-size:16px;margin-left:6px}
+.final{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:4px 0 6px}
+.final div{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 18px;min-width:86px}
+.final span{font-size:11px;color:var(--dim);letter-spacing:1px}
+.final b{font-family:var(--mono);font-size:22px;color:#eafffb}
+#toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:92%;background:rgba(8,15,28,.95);border:1px solid rgba(94,234,212,.4);border-radius:12px;padding:11px 18px;z-index:4;box-shadow:0 10px 30px rgba(0,0,0,.55);backdrop-filter:blur(4px);cursor:pointer}
+#toast.bad{border-color:rgba(251,113,133,.55)}
+#toast.ok .t-head{color:var(--teal)}
+#toast.bad .t-head{color:var(--red)}
+.t-head{font-size:17px;font-weight:700;margin-bottom:3px}
+.t-know{font-size:13px;color:#b9c9e2;line-height:1.55}
+.t-know b{color:var(--amber);margin-right:6px}
+.t-hint{font-size:11px;color:#71839f;margin-top:5px}
+footer{font-size:11px;color:#5f7292;margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media (max-width:640px){
+  body{padding:10px}
+  .overlay h1{font-size:28px}
+  .overlay h2{font-size:22px}
+  .tag{font-size:12px}
+  .stat{min-width:44px;padding:2px 7px}
+  .brand .sub{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">◈ 特征提取实验室<span class="sub">FEATURE LAB</span></div>
+    <div class="stats">
+      <div class="stat"><label>分数</label><b id="score">0</b></div>
+      <div class="stat"><label>连击</label><b id="combo">×1.0</b></div>
+      <div class="stat"><label>生命</label><b id="lives">♥♥♥</b></div>
+      <div class="stat"><label>回合</label><b id="round">1</b></div>
+      <button id="snd" title="声音开关 (M)">♪</button>
+      <button id="again" title="重新开始">↺</button>
+    </div>
+  </header>
+  <div id="prompt"></div>
+  <div id="timerwrap"><div id="timer"></div></div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="toast" class="hidden"></div>
+    <div id="titleOverlay" class="overlay">
+      <div class="kicker">COMPUTER VISION · 训练场</div>
+      <h1>特征提取实验室</h1>
+      <p class="tag">角点 · 梯度方向 · 卷积核,三种题轮着来,连击越高分越高</p>
+      <button id="btnStart" class="btn primary">开始实验<span class="key">Enter</span></button>
+      <details class="howto">
+        <summary>玩法</summary>
+        <ul>
+          <li><b>角点</b>:点击图中所有尖角,找齐有额外时间奖励</li>
+          <li><b>梯度方向</b>:看十字处的明暗,选出梯度指向哪边(键盘 1-8)</li>
+          <li><b>卷积核</b>:猜出这个卷积核对应的输出图(键盘 1-4)</li>
+          <li>3 条命,点错或超时扣 1 条,答案揭晓后自动进下一轮</li>
+        </ul>
+      </details>
+      <div class="best">最高分 <b id="best">0</b></div>
+    </div>
+    <div id="overOverlay" class="overlay hidden">
+      <div class="kicker">SIGNAL LOST</div>
+      <h2>实验中断</h2>
+      <div class="final">
+        <div><span>得分</span><b id="finalScore">0</b></div>
+        <div><span>最高连击</span><b id="finalCombo">0</b></div>
+        <div><span>答对</span><b id="finalCorrect">0/0</b></div>
+        <div><span>最高分</span><b id="finalBest">0</b></div>
+      </div>
+      <button id="btnAgain" class="btn primary">再来一次<span class="key">Enter</span></button>
+    </div>
+  </div>
+  <footer>
+    <span>图都是现场画出来、特征都是现场算的:Harris 角点 · 梯度方向 · 3×3 卷积</span>
+    <span id="footHint">提示:空格/回车 跳过讲解</span>
+  </footer>
+</div>
+<script>
+'use strict';
+window.addEventListener('error', function (ev) {
+  try {
+    const el = document.createElement('pre');
+    el.id = 'jserr';
+    el.textContent = 'JSERR: ' + ev.message + ' @' + ev.lineno + ':' + ev.colno;
+    el.style.cssText = 'position:fixed;left:0;bottom:0;background:#900;color:#fff;z-index:99999;padding:6px;margin:0;font-size:12px';
+    document.body.appendChild(el);
+  } catch (e) { }
+});
+/* ============================================================
+   特征提取实验室 — 单文件小游戏
+   三类题目:Harris 角点 / 梯度方向 / 卷积核
+   ============================================================ */
+const W = 800, H = 440;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let dpr = 1;
+
+const $ = id => document.getElementById(id);
+const scoreEl = $('score'), comboEl = $('combo'), livesEl = $('lives'), roundEl = $('round');
+const promptEl = $('prompt'), timerEl = $('timer'), toastEl = $('toast');
+const titleOverlay = $('titleOverlay'), overOverlay = $('overOverlay');
+const sndBtn = $('snd');
+const stageEl = $('stage');
+
+// ------------------------------------------------ 基础工具
+const rnd = (rng, a, b) => a + rng() * (b - a);
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function rr(g, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function txt(s, x, y, opt) {
+  const o = Object.assign({ size: 15, color: '#cfe2fb', align: 'left', weight: 500, font: '"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif', baseline: 'alphabetic' }, opt || {});
+  ctx.save();
+  ctx.font = o.weight + ' ' + o.size + 'px ' + o.font;
+  ctx.fillStyle = o.color;
+  ctx.textAlign = o.align;
+  ctx.textBaseline = o.baseline;
+  ctx.fillText(s, x, y);
+  ctx.restore();
+}
+function frame(x, y, w, h, color) {
+  ctx.save();
+  ctx.strokeStyle = color || 'rgba(120,170,230,.28)';
+  ctx.lineWidth = 1.5;
+  rr(ctx, x, y, w, h, 8);
+  ctx.stroke();
+  ctx.restore();
+}
+function grayOf(canvas) {
+  const w = canvas.width, h = canvas.height;
+  const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const g = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < w * h; i++, p += 4) g[i] = data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114;
+  return g;
+}
+
+// ------------------------------------------------ 音效
+let AC = null;
+function beep(freq, dur, type, vol, when) {
+  if (!G.sound) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), gn = AC.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    o.connect(gn); gn.connect(AC.destination);
+    const t0 = AC.currentTime + (when || 0);
+    gn.gain.setValueAtTime(0.0001, t0);
+    gn.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.012);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  } catch (e) { /* 没音频也能玩 */ }
+}
+
+// ------------------------------------------------ 状态
+const G = {
+  screen: 'title',      // title | play | over
+  phase: 'idle',        // play | reveal | idle
+  score: 0, combo: 0, maxCombo: 0, lives: 3, round: 0, correct: 0, total: 0,
+  type: null, data: null, timeLeft: 0, timeLimit: 1,
+  revealAt: 0, hover: null,
+  sound: true, bag: [], lastType: null, pops: [],
+  best: 0, lastOverAt: 0
+};
+try { G.best = parseInt(localStorage.getItem('featurelab.best') || '0', 10) || 0; } catch (e) { G.best = 0; }
+
+const PALETTE = ['#5eead4', '#fbbf24', '#a78bfa', '#f472b6', '#60a5fa', '#e2e8f0', '#34d399', '#fb923c'];
+const KNOWLEDGE = {
+  corner: 'Harris 角点:窗口往任何方向移动,灰度都剧烈变化。边缘只在一个方向变,所以边缘不是角点。',
+  orient: '梯度 ∇I 指向亮度增加最快的方向;在边缘上它垂直于边缘,并从暗指向亮。',
+  kernel: '卷积核就是特征提取器。Sobel-X 响应对竖直边缘,Sobel-Y 响应对水平边缘,Laplacian 不分方向。'
+};
+
+// ------------------------------------------------ 场景生成:角点
+function makeCornerScene(rng, level) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#0c1729'); bg.addColorStop(1, '#101f38');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(110,160,220,0.05)'; g.lineWidth = 1;
+  for (let x = 40; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (let y = 40; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const n = 3 + Math.min(level, 5);
+  const placed = [];
+  for (let i = 0; i < n; i++) {
+    let cx, cy, size, tries = 0;
+    do {
+      cx = rnd(rng, 100, W - 100);
+      cy = rnd(rng, 80, H - 80);
+      size = rnd(rng, 60, 140) * (1 - Math.min(level, 4) * 0.06);
+      tries++;
+    } while (tries < 40 && placed.some(p => Math.hypot(p.x - cx, p.y - cy) < (p.s + size) * 0.56 + 22));
+    placed.push({ x: cx, y: cy, s: size });
+    const col = PALETTE[Math.floor(rng() * PALETTE.length)];
+    let kind = rng() < 0.16 ? 'circle' : (rng() < 0.5 ? 'rect' : 'poly');
+    if (i < 2) kind = rng() < 0.5 ? 'rect' : 'poly';   // 保证有带角的图形
+    g.save(); g.translate(cx, cy); g.rotate(rnd(rng, 0, Math.PI * 2));
+    g.fillStyle = col; g.globalAlpha = 0.9;
+    if (kind === 'circle') {
+      g.beginPath(); g.arc(0, 0, size * 0.42, 0, Math.PI * 2); g.fill();
+    } else if (kind === 'rect') {
+      g.fillRect(-size / 2, -size * 0.32, size, size * 0.64);
+    } else {
+      const v = 3 + Math.floor(rng() * 3);
+      g.beginPath();
+      for (let j = 0; j < v; j++) {
+        const a = j / v * Math.PI * 2 + rnd(rng, -0.2, 0.2);
+        const rad = size * (0.5 + 0.3 * rng());
+        const px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+        j ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      g.closePath(); g.fill();
+    }
+    g.restore();
+  }
+  for (let i = 0; i < 40 + level * 25; i++) {
+    g.fillStyle = 'rgba(140,190,255,' + (0.03 + rng() * 0.05) + ')';
+    g.fillRect(rnd(rng, 0, W), rnd(rng, 0, H), 1, 1);
+  }
+  return c;
+}
+
+function harrisCorners(canvas, target, minDist) {
+  const w = canvas.width, h = canvas.height, gray = grayOf(canvas);
+  const ix = new Float32Array(w * h), iy = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      ix[i] = -gray[i - w - 1] - 2 * gray[i - 1] - gray[i + w - 1] + gray[i - w + 1] + 2 * gray[i + 1] + gray[i + w + 1];
+      iy[i] = -gray[i - w - 1] - 2 * gray[i - w] - gray[i - w + 1] + gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1];
+    }
+  }
+  const S = (w + 1) * (h + 1);
+  const Ixx = new Float32Array(S), Iyy = new Float32Array(S), Ixy = new Float32Array(S);
+  for (let y = 1; y <= h; y++) {
+    let rx = 0, ry = 0, rxy = 0;
+    const row = y * (w + 1), prev = (y - 1) * (w + 1);
+    for (let x = 1; x <= w; x++) {
+      const i = (y - 1) * w + (x - 1);
+      rx += ix[i] * ix[i]; ry += iy[i] * iy[i]; rxy += ix[i] * iy[i];
+      Ixx[row + x] = Ixx[prev + x] + rx;
+      Iyy[row + x] = Iyy[prev + x] + ry;
+      Ixy[row + x] = Ixy[prev + x] + rxy;
+    }
+  }
+  const box = (A, x, y, r) => {
+    const x1 = x - r, y1 = y - r, x2 = x + r, y2 = y + r;
+    return A[(y2 + 1) * (w + 1) + (x2 + 1)] - A[(y1) * (w + 1) + (x2 + 1)] - A[(y2 + 1) * (w + 1) + x1] + A[y1 * (w + 1) + x1];
+  };
+  const R = new Float32Array(w * h);
+  let maxR = 0;
+  const rad = 2, kk = 0.04;
+  for (let y = 3; y < h - 3; y++) {
+    for (let x = 3; x < w - 3; x++) {
+      const sxx = box(Ixx, x, y, rad), syy = box(Iyy, x, y, rad), sxy = box(Ixy, x, y, rad);
+      const v = sxx * syy - sxy * sxy - kk * (sxx + syy) * (sxx + syy);
+      R[y * w + x] = v;
+      if (v > maxR) maxR = v;
+    }
+  }
+  if (maxR <= 0) return [];
+  const th = maxR * 0.01, cand = [];
+  for (let y = 4; y < h - 4; y++) {
+    for (let x = 4; x < w - 4; x++) {
+      const v = R[y * w + x];
+      if (v < th) continue;
+      let isMax = true;
+      for (let dy = -3; dy <= 3 && isMax; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          if (R[(y + dy) * w + (x + dx)] > v) { isMax = false; break; }
+        }
+      }
+      if (isMax) cand.push({ x: x, y: y, v: v });
+    }
+  }
+  cand.sort((a, b) => b.v - a.v);
+  const out = [];
+  for (const c of cand) {
+    if (out.length >= target) break;
+    let ok = true;
+    for (const o of out) {
+      if ((o.x - c.x) * (o.x - c.x) + (o.y - c.y) * (o.y - c.y) < minDist * minDist) { ok = false; break; }
+    }
+    if (ok) out.push({ x: c.x, y: c.y });
+  }
+  return out;
+}
+
+// ------------------------------------------------ 场景生成:梯度方向
+function makeOrientPatch(rng, angle) {
+  const S = 300;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, S, S);
+  bg.addColorStop(0, '#0c1729'); bg.addColorStop(1, '#0f1d33');
+  g.fillStyle = bg; g.fillRect(0, 0, S, S);
+  g.save(); g.translate(S / 2, S / 2); g.rotate(angle);
+  // 亮的一半,法线方向就是 angle
+  g.fillStyle = '#e8eef7'; g.fillRect(0, -S, S, 2 * S);
+  // 离十字远一点的干扰图形
+  g.fillStyle = '#8ea4c2'; g.beginPath(); g.arc(S * 0.5, -S * 0.32, 26, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1c3050'; g.beginPath(); g.arc(-S * 0.5, S * 0.32, 30, 0, Math.PI * 2); g.fill();
+  g.restore();
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = 'rgba(255,255,255,0.04)';
+    g.fillRect(rnd(rng, 8, S - 8), rnd(rng, 8, S - 8), 1, 1);
+  }
+  return c;
+}
+const DIRS = [-90, -45, 0, 45, 90, 135, 180, 225]; // 0=N ... 顺时针
+function measureGradient(canvas) {
+  const w = canvas.width, h = canvas.height, gray = grayOf(canvas);
+  const cx = w >> 1, cy = h >> 1;
+  let gx = 0, gy = 0, n = 0;
+  for (let y = cy - 4; y <= cy + 4; y++) {
+    for (let x = cx - 4; x <= cx + 4; x++) {
+      const i = y * w + x;
+      gx += gray[i + 1] - gray[i - 1];
+      gy += gray[i + w] - gray[i - w];
+      n++;
+    }
+  }
+  const deg = Math.atan2(gy, gx) * 180 / Math.PI;
+  const idx = ((Math.round((deg + 90) / 45) % 8) + 8) % 8;
+  return { idx: idx, mag: Math.hypot(gx, gy) / n, deg: deg };
+}
+
+// ------------------------------------------------ 场景生成:卷积核
+const KERNELS = [
+  { name: 'Sobel-X(竖直边缘)', k: [[1, 0, -1], [2, 0, -2], [1, 0, -1]] },
+  { name: 'Sobel-Y(水平边缘)', k: [[1, 2, 1], [0, 0, 0], [-1, -2, -1]] },
+  { name: 'Laplacian(全向边缘)', k: [[0, 1, 0], [1, -4, 1], [0, 1, 0]] },
+  { name: '高斯模糊', k: [[1, 2, 1], [2, 4, 2], [1, 2, 1]] },
+  { name: '锐化', k: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]] },
+  { name: '浮雕', k: [[-2, -1, 0], [-1, 1, 1], [0, 1, 2]] }
+];
+function makeBasePattern(rng) {
+  const w = 220, h = 150;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = '#dfe7f2'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#17233c';
+  const v = Math.floor(rng() * 3);
+  if (v === 0) {
+    g.fillRect(22, 18, 46, 114); g.fillRect(82, 18, 22, 114); g.fillRect(120, 18, 46, 114);
+  } else if (v === 1) {
+    g.fillRect(18, 20, 80, 40); g.fillRect(124, 20, 80, 40); g.fillRect(18, 96, 80, 36); g.fillRect(124, 96, 80, 36);
+  } else {
+    g.fillRect(20, 20, 180, 30); g.fillRect(20, 100, 180, 30); g.fillRect(100, 20, 20, 110);
+  }
+  g.fillStyle = '#5eead4'; g.beginPath(); g.arc(150, 72, 24, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#f59e0b'; g.lineWidth = 10;
+  g.beginPath(); g.moveTo(12, 136); g.lineTo(206, 18); g.stroke();
+  return c;
+}
+function convolve(canvas, kernel) {
+  const w = canvas.width, h = canvas.height, gray = grayOf(canvas);
+  const out = new Float32Array(w * h);
+  let mn = Infinity, mx = -Infinity, maxAbs = 0;
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      let s = 0;
+      for (let ky = -1; ky <= 1; ky++) {
+        for (let kx = -1; kx <= 1; kx++) s += gray[(y + ky) * w + (x + kx)] * kernel[ky + 1][kx + 1];
+      }
+      out[y * w + x] = s;
+      if (s < mn) mn = s;
+      if (s > mx) mx = s;
+      if (Math.abs(s) > maxAbs) maxAbs = Math.abs(s);
+    }
+  }
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const img = g.createImageData(w, h);
+  let ksum = 0;
+  for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) ksum += kernel[r][q];
+  const zeroSum = Math.abs(ksum) < 0.5;
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const v = out[y * w + x];
+      let val = zeroSum ? 255 * Math.abs(v) / (maxAbs || 1) : 255 * (v - mn) / ((mx - mn) || 1);
+      val = Math.max(0, Math.min(255, val));
+      const i = (y * w + x) * 4;
+      img.data[i] = val; img.data[i + 1] = val; img.data[i + 2] = val;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+const OPT_POS = [[474, 40], [634, 40], [474, 182], [634, 182]];
+const OPT_W = 150, OPT_H = 124;
+
+// ------------------------------------------------ 出题
+function setupCorner(level) {
+  const rng = mulberry32((Math.random() * 2147483647) | 0);
+  const scene = makeCornerScene(rng, level);
+  const corners = harrisCorners(scene, 60, Math.max(24, 34 - level * 2));
+  const goal = Math.max(3, Math.min(8, 5 + Math.floor(level / 2), corners.length));
+  G.data = { scene: scene, corners: corners, found: new Set(), goal: goal, radius: Math.max(18, 26 - level), showMiss: false };
+  G.timeLimit = 22;
+}
+function setupOrient() {
+  const rng = mulberry32((Math.random() * 2147483647) | 0);
+  const k = Math.floor(rng() * 8);
+  const jitter = (rng() * 2 - 1) * 8;
+  const patch = makeOrientPatch(rng, (k * 45 - 90 + jitter) * Math.PI / 180);
+  const m = measureGradient(patch);
+  G.data = { patch: patch, answer: m.idx, chosen: null };
+  G.timeLimit = 14;
+}
+function setupKernel() {
+  const rng = mulberry32((Math.random() * 2147483647) | 0);
+  const base = makeBasePattern(rng);
+  const correct = Math.floor(rng() * KERNELS.length);
+  const others = KERNELS.map((_, i) => i).filter(i => i !== correct);
+  for (let i = others.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = others[i]; others[i] = others[j]; others[j] = tmp;
+  }
+  const list = [{ canvas: convolve(base, KERNELS[correct].k), correct: true, name: KERNELS[correct].name }];
+  for (const i of others.slice(0, 3)) list.push({ canvas: convolve(base, KERNELS[i].k), correct: false, name: KERNELS[i].name });
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+  }
+  G.data = { base: base, kernel: KERNELS[correct].k, kernelName: KERNELS[correct].name, options: list };
+  G.timeLimit = 18;
+}
+
+function pickType() {
+  if (!G.bag.length) {
+    G.bag = ['corner', 'corner', 'orient', 'kernel'];
+    for (let i = G.bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = G.bag[i]; G.bag[i] = G.bag[j]; G.bag[j] = tmp;
+    }
+  }
+  let t = G.bag.pop();
+  if (t === G.lastType && G.bag.length) {
+    const t2 = G.bag.pop();
+    G.bag.push(t);
+    t = t2;
+  }
+  G.lastType = t;
+  return t;
+}
+
+// ------------------------------------------------ 游戏流程
+function setPrompt(type) {
+  const map = {
+    corner: ['CORNER', '角点检测 · 点击图中所有角点(找齐有奖励)'],
+    orient: ['GRADIENT', '梯度方向 · 十字处的梯度指向哪边?(键盘 1-8)'],
+    kernel: ['KERNEL', '卷积核 · 哪个是它的输出?(键盘 1-4)']
+  };
+  const m = map[type] || ['', ''];
+  if (type === 'corner' && G.data) {
+    m[1] = '角点检测 · 找到任意 ' + G.data.goal + ' 个角点(找齐有奖励)';
+  }
+  promptEl.innerHTML = '<span class="pt">' + m[0] + '</span>' + m[1];
+}
+function updateHud() {
+  scoreEl.textContent = G.score;
+  comboEl.textContent = '×' + (1 + Math.min(G.combo, 9) * 0.1).toFixed(1);
+  livesEl.textContent = '♥'.repeat(Math.max(0, G.lives)) + '♡'.repeat(Math.max(0, 3 - G.lives));
+  roundEl.textContent = G.round;
+}
+function startGame(forceType) {
+  G.screen = 'play'; G.phase = 'idle';
+  G.score = 0; G.combo = 0; G.maxCombo = 0; G.lives = 3;
+  G.round = 0; G.correct = 0; G.total = 0;
+  G.bag = []; G.lastType = null; G.pops = []; G.hover = null;
+  titleOverlay.classList.add('hidden');
+  overOverlay.classList.add('hidden');
+  hideToast();
+  updateHud();
+  startRound(forceType);
+}
+function startRound(forceType) {
+  G.round++;
+  const type = forceType || pickType();
+  G.type = type; G.phase = 'play'; G.total++;
+  G.hover = null; G.pops = [];
+  if (type === 'corner') setupCorner(Math.min(9, Math.floor((G.round - 1) / 2)));
+  else if (type === 'orient') setupOrient();
+  else setupKernel();
+  G.timeLeft = G.timeLimit;
+  setPrompt(type);
+  hideToast();
+  updateHud();
+}
+function hideToast() { toastEl.classList.add('hidden'); }
+function showToast(ok, msg, know) {
+  toastEl.className = ok ? 'ok' : 'bad';
+  toastEl.innerHTML = '<div class="t-head">' + (ok ? '✓' : '✗') + ' ' + msg + '</div>' +
+    '<div class="t-know"><b>知识点</b>' + know + '</div>' +
+    '<div class="t-hint">点击画面或按 空格 / 回车 继续</div>';
+}
+function finishRound(success, msg) {
+  if (G.phase === 'reveal') return;
+  G.phase = 'reveal';
+  if (success) G.correct++;
+  if (G.type === 'corner' && G.data) G.data.showMiss = true;
+  showToast(success, msg, KNOWLEDGE[G.type]);
+  const delay = G.lives <= 0 ? 1600 : (success ? 1900 : 2500);
+  G.revealAt = performance.now() + delay;
+  // 双保险:即使 rAF 被浏览器挂起,也用定时器按时翻页
+  clearTimeout(G.revealTimer);
+  G.revealTimer = setTimeout(function () { if (G.phase === 'reveal') continueRound(); }, delay + 60);
+  updateHud();
+}
+function continueRound() {
+  if (G.phase !== 'reveal') return;
+  clearTimeout(G.revealTimer);
+  hideToast();
+  if (G.lives <= 0) { gameOver(); return; }
+  startRound();
+}
+function gameOver() {
+  G.screen = 'over'; G.phase = 'idle';
+  G.lastOverAt = performance.now();
+  if (G.score > G.best) {
+    G.best = G.score;
+    try { localStorage.setItem('featurelab.best', String(G.best)); } catch (e) { }
+  }
+  $('finalScore').textContent = G.score;
+  $('finalCombo').textContent = G.maxCombo;
+  $('finalCorrect').textContent = G.correct + '/' + G.total;
+  $('finalBest').textContent = G.best;
+  overOverlay.classList.remove('hidden');
+}
+function timeoutRound() {
+  if (G.phase !== 'play') return;
+  G.combo = 0; G.lives--;
+  shake(); beep(150, 0.18, 'sawtooth', 0.06);
+  if (G.type === 'corner' && G.data) G.data.showMiss = true;
+  finishRound(false, '时间到');
+  updateHud();
+}
+function shake() {
+  stageEl.classList.remove('shake');
+  void stageEl.offsetWidth;
+  stageEl.classList.add('shake');
+}
+function addPop(x, y, text, color) {
+  G.pops.push({ x: x, y: y, text: text, color: color || '#5eead4', t: 0 });
+}
+function mult() { return 1 + Math.min(G.combo, 9) * 0.1; }
+
+// ------------------------------------------------ 答题
+function answerCorner(x, y) {
+  if (G.phase !== 'play') return;
+  const d = G.data;
+  let nearest = -1, bd = Infinity;
+  d.corners.forEach((c, i) => {
+    const dist = Math.hypot(c.x - x, c.y - y);
+    if (dist < bd) { bd = dist; nearest = i; }
+  });
+  if (nearest >= 0 && bd <= d.radius) {
+    if (d.found.has(nearest)) { addPop(x, y, '已经找到', '#8ea6c8'); return; }
+    d.found.add(nearest);
+    const m = mult();
+    G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+    const gain = Math.round(120 * m);
+    G.score += gain;
+    addPop(d.corners[nearest].x, d.corners[nearest].y - 18, '+' + gain);
+    beep(660 + Math.min(G.combo, 8) * 45, 0.07, 'triangle', 0.05);
+    updateHud();
+    if (d.found.size === d.goal) {
+      const bonus = Math.round(G.timeLeft * 8);
+      G.score += bonus;
+      addPop(W / 2, 70, '找齐! +' + bonus, '#fbbf24');
+      updateHud();
+      finishRound(true, '找到 ' + d.goal + ' 个角点! +' + bonus + ' 时间奖励');
+    }
+  } else {
+    G.combo = 0; G.lives--;
+    shake(); beep(140, 0.16, 'sawtooth', 0.06);
+    addPop(x, y, '不是角点', '#fb7185');
+    updateHud();
+    finishRound(false, '点错了,这里不是角点');
+  }
+}
+function answerOrient(idx) {
+  if (G.phase !== 'play' || G.data.chosen !== null) return;
+  const d = G.data;
+  d.chosen = idx;
+  if (idx === d.answer) {
+    const m = mult();
+    G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+    const gain = Math.round(350 * m);
+    G.score += gain;
+    addPop(590, 200, '+' + gain);
+    beep(880, 0.09, 'triangle', 0.05);
+    beep(1320, 0.12, 'triangle', 0.04, 0.09);
+    finishRound(true, '方向正确! +' + gain);
+  } else {
+    G.combo = 0; G.lives--;
+    shake(); beep(140, 0.16, 'sawtooth', 0.06);
+    finishRound(false, '方向错了,注意从暗指向亮');
+  }
+  updateHud();
+}
+function answerKernel(i) {
+  if (G.phase !== 'play') return;
+  const d = G.data;
+  const o = d.options[i];
+  if (o.correct) {
+    const m = mult();
+    G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+    const gain = Math.round(400 * m);
+    G.score += gain;
+    addPop(OPT_POS[i][0] + OPT_W / 2, OPT_POS[i][1] + 40, '+' + gain);
+    beep(880, 0.09, 'triangle', 0.05);
+    beep(1320, 0.12, 'triangle', 0.04, 0.09);
+    finishRound(true, '答对了!这个核是 ' + d.kernelName + ' +' + gain);
+  } else {
+    G.combo = 0; G.lives--;
+    shake(); beep(140, 0.16, 'sawtooth', 0.06);
+    finishRound(false, '那张是 ' + o.name + ' 的输出');
+  }
+  updateHud();
+}
+
+// ------------------------------------------------ 画
+const BG_PTS = [];
+for (let i = 0; i < 70; i++) BG_PTS.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + 0.4, p: Math.random() * 6.28, s: Math.random() * 0.2 + 0.1 });
+function drawBackdrop(t) {
+  ctx.fillStyle = '#070c16'; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, W * 0.7);
+  g.addColorStop(0, 'rgba(26,52,100,.5)'); g.addColorStop(1, 'rgba(7,12,22,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (const p of BG_PTS) {
+    const x = (p.x + t * 60 * p.s) % W;
+    ctx.fillStyle = 'rgba(120,190,255,' + (0.12 + p.s * 0.5) + ')';
+    ctx.beginPath(); ctx.arc(x, p.y + Math.sin(t + p.p) * 6, p.r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawCorner() {
+  const d = G.data;
+  ctx.drawImage(d.scene, 0, 0);
+  d.corners.forEach((c, i) => {
+    if (d.found.has(i)) {
+      ctx.save();
+      ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 3;
+      ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(c.x - 9, c.y); ctx.lineTo(c.x + 9, c.y);
+      ctx.moveTo(c.x, c.y - 9); ctx.lineTo(c.x, c.y + 9);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+  if (d.showMiss) {
+    d.corners.forEach((c, i) => {
+      if (!d.found.has(i)) {
+        ctx.save();
+        ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.arc(c.x, c.y, 20, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }
+  if (d.corners.length) {
+    const got = Math.min(d.found.size, d.goal);
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,14,26,.82)';
+    rr(ctx, W - 200, 14, 182, 40, 10); ctx.fill();
+    ctx.strokeStyle = 'rgba(94,234,212,.35)'; ctx.lineWidth = 1.5; rr(ctx, W - 200, 14, 182, 40, 10); ctx.stroke();
+    ctx.restore();
+    txt('已找到 ' + got + ' / ' + d.goal, W - 109, 41, { size: 16, align: 'center', color: '#cfe2fb', weight: 600 });
+  }
+}
+function drawOrient() {
+  const d = G.data;
+  const x = 30, y = 96, s = 300;
+  ctx.fillStyle = '#0a1220'; rr(ctx, x - 6, y - 6, s + 12, s + 12, 14); ctx.fill();
+  ctx.drawImage(d.patch, x, y, s, s);
+  frame(x, y, s, s, 'rgba(140,190,240,.35)');
+  const cx = x + s / 2, cy = y + s / 2;
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.5; ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.moveTo(cx - 16, cy); ctx.lineTo(cx + 16, cy);
+  ctx.moveTo(cx, cy - 16); ctx.lineTo(cx, cy + 16); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  const wc = { x: 590, y: 246 }, R = 112;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(120,170,230,.18)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(wc.x, wc.y, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  for (let i = 0; i < 8; i++) {
+    const a = (DIRS[i]) * Math.PI / 180;
+    const bx = wc.x + Math.cos(a) * R, by = wc.y + Math.sin(a) * R;
+    const hov = G.hover && G.hover.kind === 'arrow' && G.hover.i === i;
+    const isAns = d.chosen !== null && i === d.answer;
+    const isChosen = d.chosen === i;
+    let fill = 'rgba(23,38,66,.92)', stroke = 'rgba(110,170,240,.35)', col = '#cfe2fb';
+    if (isAns) { fill = 'rgba(20,90,80,.7)'; stroke = '#5eead4'; col = '#5eead4'; }
+    if (isChosen && d.chosen !== d.answer) { fill = 'rgba(110,28,40,.75)'; stroke = '#fb7185'; col = '#fb7185'; }
+    if (hov && !isAns && !(isChosen && d.chosen !== d.answer)) { fill = 'rgba(40,64,104,.96)'; stroke = 'rgba(160,205,255,.7)'; }
+    ctx.save();
+    ctx.beginPath(); ctx.arc(bx, by, 27, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    const dx = Math.cos(a), dy = Math.sin(a);
+    const tx = bx + dx * 11, ty = by + dy * 11, sx = bx - dx * 11, sy = by - dy * 11;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - dx * 10 - dy * 6, ty - dy * 10 + dx * 6);
+    ctx.lineTo(tx - dx * 10 + dy * 6, ty - dy * 10 - dx * 6);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.font = '11px ' + 'Consolas,monospace'; ctx.fillStyle = 'rgba(140,170,210,.6)';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(i + 1), bx, by + 37);
+    ctx.restore();
+  }
+  txt('十字处的梯度指向哪个方向?', 30, 72, { size: 16, color: '#e6efff', weight: 600 });
+  txt('提示:梯度从暗指向亮,垂直于边缘', 30, 428, { size: 13, color: 'rgba(140,165,200,.85)' });
+}
+function drawKernel() {
+  const d = G.data;
+  const answered = d.answered !== undefined && d.answered !== null;
+  txt('输入图像', 30, 36, { size: 14, color: '#8ea6c8' });
+  ctx.drawImage(d.base, 30, 46, 190, 130);
+  frame(30, 46, 190, 130);
+  txt('卷积核' + (d.revealed ? ' · ' + d.kernelName : ''), 246, 36, { size: 14, color: d.revealed ? '#5eead4' : '#8ea6c8' });
+  const gx = 246, gy = 46, cell = 38;
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const x = gx + c * cell, y = gy + r * cell;
+      ctx.fillStyle = '#101d33'; ctx.fillRect(x, y, cell, cell);
+      ctx.strokeStyle = 'rgba(120,170,230,.25)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+      ctx.save();
+      ctx.fillStyle = '#dbe6f7'; ctx.font = '600 17px Consolas,monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(d.kernel[r][c]), x + cell / 2, y + cell / 2 + 1);
+      ctx.restore();
+    }
+  }
+  txt('它的输出是?', 30, 230, { size: 16, color: '#e6efff', weight: 600 });
+  txt('点图片或按 1-4', 30, 258, { size: 13, color: 'rgba(140,165,200,.85)' });
+  if (answered) {
+    txt('正确答案:' + d.kernelName, 30, 300, { size: 15, color: '#5eead4', weight: 600 });
+  }
+  d.options.forEach((o, i) => {
+    const x = OPT_POS[i][0], y = OPT_POS[i][1];
+    const hov = G.hover && G.hover.kind === 'opt' && G.hover.i === i;
+    let stroke = 'rgba(120,170,230,.25)';
+    if (hov && !answered) stroke = 'rgba(160,205,255,.8)';
+    if (answered) {
+      if (o.correct) stroke = '#5eead4';
+      else if (i === d.answered) stroke = '#fb7185';
+    }
+    ctx.fillStyle = 'rgba(14,26,47,.85)';
+    rr(ctx, x, y, OPT_W, OPT_H, 10); ctx.fill();
+    ctx.save();
+    ctx.strokeStyle = stroke; ctx.lineWidth = (answered || hov) ? 2.5 : 1.5;
+    rr(ctx, x, y, OPT_W, OPT_H, 10); ctx.stroke();
+    ctx.restore();
+    ctx.drawImage(o.canvas, x + 8, y + 8, 134, 90);
+    txt('ABCD'[i], x + 10, y + OPT_H - 9, { size: 15, color: '#cfe2fb', weight: 700, font: 'Consolas,monospace' });
+  });
+}
+function drawPops() {
+  for (const p of G.pops) {
+    const a = 1 - p.t / 0.95;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.fillStyle = p.color;
+    ctx.font = '700 22px Consolas,monospace';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = p.color; ctx.shadowBlur = 12;
+    ctx.fillText(p.text, p.x, p.y - 34 * p.t);
+    ctx.restore();
+  }
+}
+function draw(t) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (G.screen === 'title' || G.screen === 'over') { drawBackdrop(t); return; }
+  if (!G.type) { drawBackdrop(t); return; }
+  if (G.type === 'corner') drawCorner();
+  else if (G.type === 'orient') drawOrient();
+  else drawKernel();
+  drawPops();
+}
+function updateTimer() {
+  if (G.screen !== 'play' || G.phase !== 'play') { timerEl.style.width = '0%'; return; }
+  const p = Math.max(0, Math.min(1, G.timeLeft / G.timeLimit));
+  timerEl.style.width = (p * 100) + '%';
+  timerEl.style.background = p > 0.5 ? 'linear-gradient(90deg,#2dd4bf,#5eead4)'
+    : p > 0.25 ? 'linear-gradient(90deg,#f59e0b,#fbbf24)'
+      : 'linear-gradient(90deg,#e11d48,#fb7185)';
+}
+
+// ------------------------------------------------ 输入
+function canvasPos(ev) {
+  const r = cv.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) / r.width * W, y: (ev.clientY - r.top) / r.height * H };
+}
+function hoverAt(p) {
+  if (G.screen !== 'play' || G.phase !== 'play' || !G.data) return null;
+  if (G.type === 'orient') {
+    const R = 112, cx = 590, cy = 246;
+    for (let i = 0; i < 8; i++) {
+      const a = DIRS[i] * Math.PI / 180;
+      const bx = cx + Math.cos(a) * R, by = cy + Math.sin(a) * R;
+      if (Math.hypot(bx - p.x, by - p.y) <= 32) return { kind: 'arrow', i: i };
+    }
+  } else if (G.type === 'kernel') {
+    for (let i = 0; i < 4; i++) {
+      const x = OPT_POS[i][0], y = OPT_POS[i][1];
+      if (p.x >= x && p.x <= x + OPT_W && p.y >= y && p.y <= y + OPT_H) return { kind: 'opt', i: i };
+    }
+  }
+  return null;
+}
+cv.addEventListener('pointerdown', ev => {
+  ev.preventDefault();
+  if (G.screen !== 'play') return;
+  if (G.phase === 'reveal') { continueRound(); return; }
+  const p = canvasPos(ev);
+  if (G.type === 'corner') { answerCorner(p.x, p.y); return; }
+  if (G.type === 'orient') {
+    const h = hoverAt(p);
+    if (h) answerOrient(h.i);
+    return;
+  }
+  if (G.type === 'kernel') {
+    const h = hoverAt(p);
+    if (h) { G.data.answered = h.i; G.data.revealed = true; answerKernel(h.i); }
+  }
+});
+cv.addEventListener('pointermove', ev => {
+  const p = canvasPos(ev);
+  G.hover = hoverAt(p);
+});
+cv.addEventListener('pointerleave', () => { G.hover = null; });
+window.addEventListener('keydown', ev => {
+  if (ev.key === 'm' || ev.key === 'M') { toggleSound(); return; }
+  if (ev.key === ' ' || ev.key === 'Enter') {
+    if (G.screen === 'title' || G.screen === 'over') { ev.preventDefault(); startGame(); return; }
+    if (G.phase === 'reveal') { ev.preventDefault(); continueRound(); return; }
+  }
+  if (G.screen === 'play' && G.phase === 'play') {
+    if (G.type === 'orient' && ev.key >= '1' && ev.key <= '8') {
+      answerOrient(parseInt(ev.key, 10) - 1);
+    } else if (G.type === 'kernel' && ev.key >= '1' && ev.key <= '4') {
+      const i = parseInt(ev.key, 10) - 1;
+      G.data.answered = i; G.data.revealed = true;
+      answerKernel(i);
+    }
+  }
+});
+function toggleSound() {
+  G.sound = !G.sound;
+  sndBtn.textContent = G.sound ? '♪' : '✕';
+  sndBtn.title = '声音开关 (M)';
+}
+$('btnStart').addEventListener('click', () => startGame());
+$('btnAgain').addEventListener('click', () => startGame());
+$('again').addEventListener('click', () => startGame());
+toastEl.addEventListener('click', () => { if (G.phase === 'reveal') continueRound(); });
+sndBtn.addEventListener('click', toggleSound);
+
+// ------------------------------------------------ 主循环
+let lastT = performance.now();
+function tick(now) {
+  try {
+    const tMs = performance.now();
+    const dt = Math.min(0.05, (tMs - lastT) / 1000);
+    lastT = tMs;
+    if (G.screen === 'play') {
+      if (G.phase === 'play') {
+        G.timeLeft -= dt;
+        if (G.timeLeft <= 0) { G.timeLeft = 0; timeoutRound(); }
+      }
+      // 用 performance.now() 比较,和 rAF 给的 now 分开算,防止时间基准不一致
+      if (G.phase === 'reveal' && tMs >= G.revealAt) continueRound();
+      for (const p of G.pops) p.t += dt;
+      G.pops = G.pops.filter(p => p.t < 0.95);
+    }
+    updateTimer();
+    draw(tMs / 1000);
+  } catch (err) {
+    // 出错也要把循环续上,别让整页卡死;同一个错只显示一份
+    try {
+      let el = document.getElementById('loop-err');
+      if (!el) {
+        el = document.createElement('pre');
+        el.id = 'loop-err';
+        el.style.cssText = 'position:fixed;left:0;top:0;background:#900;color:#fff;z-index:99999;padding:6px;margin:0;font-size:12px';
+        document.body.appendChild(el);
+      }
+      el.textContent = 'LOOPERR: ' + (err && err.message);
+    } catch (e2) { }
+  }
+  requestAnimationFrame(tick);
+}
+function fitCanvas() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr;
+  cv.height = H * dpr;
+  cv.style.aspectRatio = W + '/' + H;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', fitCanvas);
+
+// ------------------------------------------------ 启动
+fitCanvas();
+$('best').textContent = G.best;
+updateHud();
+requestAnimationFrame(tick);
+const params = new URLSearchParams(location.search);
+const demo = params.get('demo');
+if (demo) startGame(['corner', 'orient', 'kernel'].indexOf(demo) >= 0 ? demo : undefined);
+if (params.get('selftest')) runSelfTest();
+if (params.get('sim')) runSim();
+if (params.get('autoplay')) startAutoplay();
+
+// ------------------------------------------------ 自动游玩(?autoplay=1,自测用)
+function startAutoplay() {
+  startGame();
+  const dbg = document.createElement('pre');
+  dbg.id = 'dbg';
+  dbg.style.cssText = 'position:fixed;left:0;bottom:0;background:#000;color:#0f0;z-index:9999;padding:4px;margin:0;font-size:11px';
+  document.body.appendChild(dbg);
+  let lastPhase = '', roundsSeen = 0;
+  setInterval(() => {
+    if (G.screen === 'play' && G.phase === 'play' && G.data) {
+      if (G.type === 'corner') {
+        for (let k = 0; k < G.data.corners.length; k++) {
+          if (!G.data.found.has(k)) { answerCorner(G.data.corners[k].x, G.data.corners[k].y); break; }
+        }
+      } else if (G.type === 'orient') {
+        answerOrient(G.data.answer);
+      } else {
+        const i = G.data.options.findIndex(o => o.correct);
+        G.data.answered = i; G.data.revealed = true;
+        answerKernel(i);
+      }
+    }
+  }, 260);
+  setInterval(() => {
+    if (G.phase === 'reveal' && lastPhase !== 'reveal') roundsSeen++;
+    lastPhase = G.phase;
+    dbg.textContent = 'AUTOPLAY ' + JSON.stringify({ screen: G.screen, phase: G.phase, round: G.round, type: G.type, score: G.score, lives: G.lives, revealSeen: roundsSeen, t: Math.round(performance.now()) });
+  }, 200);
+}
+
+// ------------------------------------------------ 全流程模拟(?sim=1)
+function runSim() {
+  const log = [];
+  let ok = true;
+  try {
+    startGame('corner');
+    let rounds = 0;
+    const seen = {};
+    while (G.screen === 'play' && rounds < 24) {
+      seen[G.type] = (seen[G.type] || 0) + 1;
+      if (G.type === 'corner') {
+        let guard = 0;
+        while (G.phase === 'play' && guard++ < 20) {
+          let idx = -1;
+          for (let k = 0; k < G.data.corners.length; k++) if (!G.data.found.has(k)) { idx = k; break; }
+          if (idx < 0) break;
+          answerCorner(G.data.corners[idx].x, G.data.corners[idx].y);
+        }
+      } else if (G.type === 'orient') {
+        answerOrient(G.data.answer);
+      } else {
+        const i = G.data.options.findIndex(o => o.correct);
+        G.data.answered = i; G.data.revealed = true;
+        answerKernel(i);
+      }
+      if (G.phase !== 'reveal') { ok = false; log.push('STUCK:' + G.type); break; }
+      continueRound();
+      rounds++;
+    }
+    log.push('rounds=' + rounds);
+    log.push('seen=' + JSON.stringify(seen));
+    log.push('score=' + G.score);
+    if (rounds < 10) ok = false;
+    for (const k of ['corner', 'orient', 'kernel']) if (!seen[k]) ok = false;
+
+    // 点错 → 扣命 → 结束
+    startGame('corner');
+    G.lives = 1;
+    answerCorner(1, 1);
+    if (G.lives !== 0) ok = false;
+    continueRound();
+    if (G.screen !== 'over') { ok = false; log.push('no-gameover'); }
+    log.push('over=' + G.screen);
+  } catch (e) {
+    ok = false; log.push('ERR:' + (e && e.message));
+  }
+  const el = document.createElement('pre');
+  el.id = 'sim';
+  el.textContent = (ok ? 'SIM OK ' : 'SIM FAIL ') + log.join(' | ');
+  el.style.cssText = 'position:fixed;left:0;top:0;background:#000;color:#0f0;z-index:9999;padding:6px;font-size:12px;margin:0;max-width:100%;white-space:pre-wrap';
+  document.body.appendChild(el);
+  window.__FEATURELAB_SIM__ = ok;
+}
+
+// ------------------------------------------------ 自检(?selftest=1)
+function runSelfTest() {
+  const out = [];
+  let ok = true;
+  try {
+    const rng = mulberry32(12345);
+    const scene = makeCornerScene(rng, 0);
+    const corners = harrisCorners(scene, 5, 32);
+    out.push('harris=' + corners.length);
+    if (corners.length < 3) ok = false;
+    for (const c of corners) if (c.x < 0 || c.y < 0 || c.x > W || c.y > H) ok = false;
+
+    const p = makeOrientPatch(mulberry32(7), -Math.PI / 2);
+    const m = measureGradient(p);
+    out.push('gradIdx=' + m.idx + ',mag=' + Math.round(m.mag));
+    if (m.idx !== 0 || m.mag < 40) ok = false;
+
+    const base = makeBasePattern(mulberry32(3));
+    const k0 = convolve(base, KERNELS[0].k);
+    const k3 = convolve(base, KERNELS[3].k);
+    if (!k0.width || !k3.width) ok = false;
+    const g0 = k0.getContext('2d').getImageData(0, 0, 220, 150).data;
+    let lit = 0;
+    for (let i = 0; i < g0.length; i += 4) if (g0[i] > 40) lit++;
+    out.push('edgeLit=' + lit);
+    if (lit < 500) ok = false;
+
+    // 一轮模拟:强制出一题角点并答中第一个
+    startGame('corner');
+    const d = G.data;
+    if (!d.corners.length) { ok = false; out.push('no-corners'); }
+    else {
+      const before = G.score;
+      answerCorner(d.corners[0].x, d.corners[0].y);
+      out.push('score+' + (G.score - before));
+      if (G.score <= before) ok = false;
+    }
+    out.push('round=' + G.round + ',type=' + G.type);
+  } catch (e) {
+    ok = false;
+    out.push('ERR:' + (e && e.message));
+  }
+  const el = document.createElement('pre');
+  el.id = 'selftest';
+  el.textContent = (ok ? 'SELFTEST OK ' : 'SELFTEST FAIL ') + out.join(' | ');
+  el.style.cssText = 'position:fixed;left:0;top:0;background:#000;color:#0f0;z-index:9999;padding:6px;font-size:12px;margin:0';
+  document.body.appendChild(el);
+  window.__FEATURELAB_OK__ = ok;
+}
+</script>
+</body>
+</html>

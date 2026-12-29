@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>游戏厅 · Game Room</title>
+<style>
+:root{
+  --bg:#060b15; --panel:rgba(14,26,47,.8); --line:rgba(120,170,230,.16);
+  --txt:#dbe6f7; --dim:#8296b4; --teal:#5eead4; --amber:#fbbf24;
+  --sans:"Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --mono:Consolas,"Cascadia Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0;padding:28px 18px 40px;color:var(--txt);font-family:var(--sans);
+  background:radial-gradient(1000px 600px at 50% -10%,#12234a 0%,#060b15 62%) fixed,#060b15;
+  min-height:100vh;
+}
+#app{width:min(980px,100%);margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:24px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:19px;letter-spacing:1px;color:#e9f1ff}
+.brand .sub{font-size:10px;color:#5a7196;letter-spacing:2.5px;margin-left:8px;font-weight:400;font-family:var(--mono)}
+.meta{font-size:12px;color:#71839f}
+.hero{padding:8px 0 6px}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:3px;color:var(--teal);opacity:.85}
+h1{margin:6px 0 8px;font-size:40px;letter-spacing:3px;
+  background:linear-gradient(120deg,#eaf2ff,#8fd8ff 55%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{margin:0;color:#9db3d3;font-size:14px;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:26px}
+.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;transition:transform .16s,border-color .16s,box-shadow .16s;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.card:hover{transform:translateY(-5px);border-color:rgba(94,234,212,.65);box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.thumb{position:relative;aspect-ratio:16/10;background-size:cover;background-position:center;background-color:#0a1220}
+.thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,11,21,0) 45%,rgba(6,11,21,.85) 100%)}
+.badge{position:absolute;left:14px;top:14px;z-index:2;font-family:var(--mono);font-size:10px;letter-spacing:2px;color:#dbe6f7;background:rgba(6,11,21,.65);border:1px solid var(--line);border-radius:6px;padding:3px 8px;backdrop-filter:blur(4px)}
+.body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.body h2{margin:0;font-size:22px;letter-spacing:1px;color:#eef5ff}
+.body p{margin:0;color:#a9bddb;font-size:13px;line-height:1.65}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.tags span{font-size:11px;color:#8fd8ff;border:1px solid rgba(143,216,255,.25);border-radius:5px;padding:1px 7px}
+.play{margin-top:auto;padding-top:10px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.play b{font-weight:700;color:var(--teal);letter-spacing:1px}
+.play .arrow{transition:transform .15s;color:var(--teal)}
+.card:hover .arrow{transform:translateX(5px)}
+.more{margin-top:30px;font-size:12px;color:#5f7292;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.more a{color:#7d92b3;text-decoration:none}
+.more a:hover{color:var(--teal)}
+@media (max-width:640px){
+  body{padding:18px 12px 30px}
+  h1{font-size:29px}
+  .tag{font-size:12px}
+  .grid{margin-top:18px;gap:14px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">◈ 游戏厅<span class="sub">GAME ROOM</span></div>
+    <div class="meta">2 个游戏 · 本地 · 不用联网</div>
+  </header>
+  <div class="hero">
+    <div class="kicker">PICK ONE &amp; PLAY</div>
+    <h1>随便玩点</h1>
+    <p class="tag">图都是现场生成或本地照片,不花钱,也不卡。</p>
+  </div>
+
+  <div class="grid">
+    <a class="card" href="reaction-dots.html">
+      <div class="thumb" style="background-image:url(img/preview-reaction.png)">
+        <span class="badge">REACTION TEST</span>
+      </div>
+      <div class="body">
+        <h2>反应点</h2>
+        <p>屏幕上随机冒出一个圆点,点它。30 秒看看你的平均反应、最快反应和准确率。</p>
+        <div class="tags"><span>30 秒</span><span>测反应</span><span>连击</span></div>
+        <div class="play"><span>开始测试</span><span class="arrow">→</span></div>
+      </div>
+    </a>
+
+    <a class="card" href="feature-guess.html">
+      <div class="thumb" style="background-image:url(img/preview-guess.png)">
+        <span class="badge">FEATURE GUESS</span>
+      </div>
+      <div class="body">
+        <h2>看图识特征</h2>
+        <p>随机照片或生成图 + 四选一:边缘方向、主色调、纹理、对称性、亮度,还有灰度直方图。</p>
+        <div class="tags"><span>6 类题</span><span>照片 + 生成</span><span>越来越难</span></div>
+        <div class="play"><span>开始看图</span><span class="arrow">→</span></div>
+      </div>
+    </a>
+  </div>
+
+  <div class="more">
+    <span>念念做的 · 图库来自 Lorem Picsum / Unsplash</span>
+    <span><a href="feature-lab.html">旧版:特征提取实验室</a> · <a href="story.html">旧版:一呼百应</a></span>
+  </div>
+</div>
+</body>
+</html>

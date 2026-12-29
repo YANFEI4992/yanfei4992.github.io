@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>反应点 · Reaction Dots</title>
+<style>
+:root{
+  --bg:#060b15; --panel:rgba(14,26,47,.78); --line:rgba(120,170,230,.16);
+  --txt:#dbe6f7; --dim:#8296b4; --teal:#5eead4; --amber:#fbbf24; --red:#fb7185;
+  --sans:"Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --mono:Consolas,"Cascadia Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0;padding:16px;color:var(--txt);font-family:var(--sans);
+  background:radial-gradient(1000px 600px at 50% -10%,#12234a 0%,#060b15 62%) fixed,#060b15;
+  display:flex;align-items:center;justify-content:center;min-height:100vh;
+}
+#app{width:min(980px,100%);position:relative}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.brand{font-weight:700;font-size:18px;letter-spacing:1px;color:#e9f1ff}
+.brand .back{margin-left:14px;font-size:12px;color:#71839f;text-decoration:none;font-weight:400;letter-spacing:0}
+.brand .back:hover{color:var(--teal)}
+.brand .sub{font-size:10px;color:#5a7196;letter-spacing:2.5px;margin-left:8px;font-weight:400;font-family:var(--mono)}
+.stats{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stat{display:flex;flex-direction:column;align-items:center;min-width:56px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 10px}
+.stat label{font-size:10px;color:var(--dim);letter-spacing:1.5px}
+.stat b{font-family:var(--mono);font-size:16px;color:#e9f1ff;line-height:1.25}
+#snd{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--dim);cursor:pointer;font-size:14px;font-family:var(--sans)}
+#snd:hover{color:var(--teal);border-color:var(--teal)}
+#timewrap{height:5px;background:rgba(120,170,230,.12);border-radius:3px;overflow:hidden;margin-bottom:8px}
+#timebar{height:100%;width:100%;background:linear-gradient(90deg,#2dd4bf,#5eead4);border-radius:3px;transition:width .1s linear}
+#stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#060b15;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 55%,rgba(3,6,12,.55) 100%)}
+#cv{display:block;width:100%;aspect-ratio:960/600;touch-action:none;cursor:crosshair}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;z-index:5;
+  background:radial-gradient(600px 400px at 50% 42%,rgba(17,34,66,.94),rgba(5,9,18,.97))}
+.hidden{display:none!important}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:3px;color:var(--teal);opacity:.85}
+.overlay h1{margin:0;font-size:38px;letter-spacing:3px;background:linear-gradient(120deg,#eaf2ff,#8fd8ff 55%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.overlay h2{margin:0;font-size:26px;letter-spacing:2px;color:#e9f1ff}
+.tag{margin:0;color:#9db3d3;font-size:13px;max-width:560px;line-height:1.7}
+.how{margin:2px 0;font-size:13px;color:#a9bddb;line-height:1.9;text-align:left;background:rgba(10,20,38,.55);border:1px solid var(--line);border-radius:10px;padding:10px 16px;max-width:560px}
+.how b{color:var(--amber)}
+.btn{border:1px solid rgba(120,190,255,.35);background:rgba(20,38,70,.7);color:#dbe6f7;padding:11px 26px;border-radius:10px;font-size:15px;cursor:pointer;font-family:var(--sans);transition:.15s}
+.btn:hover{background:rgba(34,64,110,.95);border-color:var(--teal)}
+.btn.primary{background:linear-gradient(135deg,#0e7a6b,#1c9c88);border-color:var(--teal);color:#eafffb;font-weight:700;box-shadow:0 0 26px rgba(94,234,212,.22)}
+.btn.primary:hover{filter:brightness(1.12)}
+.key{font-family:var(--mono);font-size:11px;opacity:.7;margin-left:8px}
+.best{font-size:13px;color:var(--dim)}
+.best b{font-family:var(--mono);color:var(--teal);font-size:16px;margin-left:6px}
+.final{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:4px 0 6px}
+.final div{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 15px;min-width:84px}
+.final span{font-size:11px;color:var(--dim);letter-spacing:1px}
+.final b{font-family:var(--mono);font-size:20px;color:#eafffb}
+footer{font-size:11px;color:#5f7292;margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media (max-width:640px){
+  body{padding:9px}
+  .overlay h1{font-size:27px}
+  .overlay h2{font-size:21px}
+  .brand .sub{display:none}
+  .stat{min-width:46px;padding:2px 7px}
+  .how{font-size:12px;padding:8px 12px}
+  .final div{min-width:70px;padding:6px 10px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">◈ 反应点<span class="sub">REACTION DOTS</span><a class="back" href="index.html">← 游戏厅</a></div>
+    <div class="stats">
+      <div class="stat"><label>分数</label><b id="score">0</b></div>
+      <div class="stat"><label>时间</label><b id="time">30.0s</b></div>
+      <div class="stat"><label>连击</label><b id="combo">0</b></div>
+      <div class="stat"><label>平均</label><b id="avg">—</b></div>
+      <button id="snd" title="声音开关 (M)">♪</button>
+    </div>
+  </header>
+  <div id="timewrap"><div id="timebar"></div></div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+
+    <div id="titleOverlay" class="overlay">
+      <div class="kicker">REACTION TEST · 30 秒</div>
+      <h1>反应点</h1>
+      <p class="tag">点掉屏幕上冒出来的每一个点,越快分越高。</p>
+      <div class="how">
+        <b>鼠标 / 手指</b>点中亮起来的圆点<br>
+        点空会断连击,尽量别抖<br>
+        30 秒后结算平均反应、最快反应和准确率
+      </div>
+      <button id="btnStart" class="btn primary">开始测试<span class="key">Enter</span></button>
+      <div class="best">最高分 <b id="best">0</b></div>
+    </div>
+
+    <div id="endOverlay" class="overlay hidden">
+      <div class="kicker">TIME UP</div>
+      <h2>测试结束</h2>
+      <div class="final" id="endStats"></div>
+      <button id="endAgain" class="btn primary">再来一局<span class="key">Enter</span></button>
+    </div>
+  </div>
+  <footer>
+    <span>反应时从圆点出现那一刻开始算</span>
+    <span>鼠标/触屏点击 · M 静音</span>
+  </footer>
+</div>
+
+<script>
+'use strict';
+window.addEventListener('error', function (ev) {
+  try {
+    let el = document.getElementById('jserr');
+    if (!el) { el = document.createElement('pre'); el.id = 'jserr'; el.style.cssText = 'position:fixed;left:0;top:0;background:#900;color:#fff;z-index:99999;padding:6px;margin:0;font-size:12px'; document.body.appendChild(el); }
+    el.textContent = 'JSERR: ' + ev.message + ' @' + ev.lineno + ':' + ev.colno;
+  } catch (e) { }
+});
+
+const W = 960, H = 600, DURATION = 30;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let dpr = 1;
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+const els = {
+  score: $('score'), time: $('time'), combo: $('combo'), avg: $('avg'),
+  timebar: $('timebar'), title: $('titleOverlay'), end: $('endOverlay'), snd: $('snd')
+};
+
+const G = {
+  state: 'title',          // title | count | play | over
+  countT: 0, timeLeft: DURATION,
+  score: 0, hits: 0, misses: 0, combo: 0, maxCombo: 0,
+  sumMs: 0, bestMs: Infinity, lastMs: 0,
+  dot: null, lastDot: null,
+  parts: [], rings: [], pops: [],
+  shake: 0, flash: 0, goFlash: 0, sound: true
+};
+window.__RD__ = G;
+
+let AC = null;
+function beep(freq, dur, type, vol, when) {
+  if (!G.sound) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), gn = AC.createGain();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    o.connect(gn); gn.connect(AC.destination);
+    const t0 = AC.currentTime + (when || 0);
+    gn.gain.setValueAtTime(0.0001, t0);
+    gn.gain.exponentialRampToValueAtTime(vol || 0.04, t0 + 0.01);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  } catch (e) { }
+}
+function toggleSound() {
+  G.sound = !G.sound;
+  els.snd.textContent = G.sound ? '♪' : '✕';
+}
+
+function getBest() {
+  try { return parseInt(localStorage.getItem('reactiondots.best') || '0', 10) || 0; } catch (e) { return 0; }
+}
+function startGame() {
+  G.state = 'count'; G.countT = 1.4; G.timeLeft = DURATION;
+  G.score = 0; G.hits = 0; G.misses = 0; G.combo = 0; G.maxCombo = 0;
+  G.sumMs = 0; G.bestMs = Infinity; G.lastMs = 0;
+  G.dot = null; G.lastDot = null;
+  G.parts = []; G.rings = []; G.pops = [];
+  G.shake = 0; G.flash = 0; G.goFlash = 0;
+  els.title.classList.add('hidden');
+  els.end.classList.add('hidden');
+  lastT = performance.now();
+  syncHud();
+}
+function spawnDot() {
+  const margin = 70;
+  let x = W / 2, y = H / 2, tries = 0;
+  do {
+    x = rnd(margin, W - margin);
+    y = rnd(margin, H - margin);
+    tries++;
+  } while (tries < 30 && G.lastDot && Math.hypot(x - G.lastDot.x, y - G.lastDot.y) < 240);
+  G.dot = { x: x, y: y, r: 30, born: performance.now() };
+  G.lastDot = { x: x, y: y };
+}
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = rnd(70, 340);
+    G.parts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(0.25, 0.55), max: 0.55, color: color, size: rnd(2, 5) });
+  }
+}
+function onHit(ms, x, y) {
+  if (!(ms >= 0)) ms = 0;
+  G.hits++;
+  G.combo++;
+  if (G.combo > G.maxCombo) G.maxCombo = G.combo;
+  G.sumMs += ms;
+  G.lastMs = ms;
+  if (ms < G.bestMs) G.bestMs = ms;
+  const base = Math.max(20, Math.min(380, Math.round(400 - ms)));
+  const gain = Math.round(base * (1 + Math.min(G.combo, 10) * 0.1));
+  G.score += gain;
+  G.rings.push({ x: x, y: y, maxR: 78, t: 0, life: 0.35, color: '#5eead4' });
+  burst(x, y, '#5eead4', 12);
+  G.pops.push({ x: x, y: y - 40, text: Math.round(ms) + 'ms', color: ms < 220 ? '#5eead4' : (ms < 330 ? '#fbbf24' : '#fb7185'), t: 0, life: 0.6, size: 22 });
+  G.pops.push({ x: x, y: y - 70, text: '+' + gain + (G.combo >= 2 ? '  ×' + G.combo : ''), color: '#e6efff', t: 0, life: 0.5, size: 15 });
+  G.shake = Math.min(0.18, 0.05 + G.combo * 0.012);
+  beep(520 + Math.min(G.combo, 12) * 55, 0.06, 'triangle', 0.04);
+  spawnDot();
+}
+function onMiss(x, y) {
+  G.misses++;
+  G.combo = 0;
+  G.rings.push({ x: x, y: y, maxR: 46, t: 0, life: 0.3, color: '#fb7185' });
+  G.pops.push({ x: x, y: y - 20, text: '空', color: '#fb7185', t: 0, life: 0.45, size: 16 });
+  G.flash = 0.4;
+  G.shake = 0.16;
+  beep(120, 0.12, 'sawtooth', 0.05);
+  G.lastMiss = { x: x, y: y };
+}
+function finish() {
+  if (G.state === 'over') return;
+  G.state = 'over';
+  G.dot = null;
+  const avg = G.hits ? Math.round(G.sumMs / G.hits) : null;
+  const acc = (G.hits + G.misses) ? Math.round(G.hits / (G.hits + G.misses) * 100) : 0;
+  let best = getBest();
+  if (G.score > best) {
+    best = G.score;
+    try { localStorage.setItem('reactiondots.best', String(best)); } catch (e) { }
+  }
+  $('best').textContent = best;
+  $('endStats').innerHTML =
+    '<div><span>分数</span><b>' + G.score + '</b></div>' +
+    '<div><span>点数</span><b>' + G.hits + '</b></div>' +
+    '<div><span>平均反应</span><b>' + (avg == null ? '—' : avg + 'ms') + '</b></div>' +
+    '<div><span>最快反应</span><b>' + (G.bestMs === Infinity ? '—' : Math.round(G.bestMs) + 'ms') + '</b></div>' +
+    '<div><span>准确率</span><b>' + acc + '%</b></div>' +
+    '<div><span>最高连击</span><b>' + G.maxCombo + '</b></div>';
+  els.end.classList.remove('hidden');
+  beep(660, 0.1, 'triangle', 0.05);
+  beep(880, 0.12, 'triangle', 0.05, 0.1);
+}
+function syncHud() {
+  els.score.textContent = G.score;
+  els.time.textContent = Math.max(0, G.timeLeft).toFixed(1) + 's';
+  els.combo.textContent = G.combo;
+  els.avg.textContent = G.hits ? Math.round(G.sumMs / G.hits) + 'ms' : '—';
+  els.timebar.style.width = (Math.max(0, Math.min(1, G.timeLeft / DURATION)) * 100) + '%';
+}
+function updateFx(dt) {
+  for (const r of G.rings) r.t += dt;
+  for (const pt of G.parts) { pt.life -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= (1 - 2.5 * dt); pt.vy *= (1 - 2.5 * dt); }
+  for (const pp of G.pops) { pp.t += dt; pp.y -= 26 * dt; }
+  G.rings = G.rings.filter(r => r.t < r.life);
+  G.parts = G.parts.filter(pt => pt.life > 0);
+  G.pops = G.pops.filter(pp => pp.t < pp.life);
+}
+
+// ------------------------------------------------ 绘制
+function draw(tSec) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bg = ctx.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H * 0.45, W * 0.75);
+  bg.addColorStop(0, '#122345'); bg.addColorStop(1, '#060b15');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(100,150,220,.06)'; ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.restore();
+
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() * 2 - 1) * G.shake * 30, (Math.random() * 2 - 1) * G.shake * 30);
+
+  // 波纹
+  for (const r of G.rings) {
+    const k = r.t / r.life;
+    ctx.save();
+    ctx.globalAlpha = (1 - k) * 0.85;
+    ctx.strokeStyle = r.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.maxR * Math.sqrt(k), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  if (G.state === 'count') {
+    const n = Math.max(1, Math.ceil(G.countT / 0.45));
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(234,244,255,.96)';
+    ctx.font = '700 150px "Microsoft YaHei UI","Microsoft YaHei",sans-serif';
+    ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 40;
+    ctx.fillText(String(n), W / 2, H / 2);
+    ctx.shadowBlur = 0;
+    ctx.font = '600 16px "Microsoft YaHei UI","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = 'rgba(160,190,230,.85)';
+    ctx.fillText('盯住屏幕中间', W / 2, H / 2 + 125);
+    ctx.restore();
+  }
+
+  if (G.state === 'play' && G.dot) {
+    const d = G.dot;
+    const pulse = 1 + Math.sin(tSec * 11) * 0.04;
+    ctx.save();
+    ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 36;
+    const grad = ctx.createRadialGradient(d.x - 8, d.y - 8, 4, d.x, d.y, d.r * pulse);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.5, '#9ff7ea');
+    grad.addColorStop(1, '#2dd4bf');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.r * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(94,234,212,.55)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.r + 10 + Math.sin(tSec * 8) * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  if (G.state === 'play' && G.goFlash > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, G.goFlash / 0.35);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 90px "Microsoft YaHei UI","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = '#5eead4';
+    ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 30;
+    ctx.fillText('GO!', W / 2, H / 2);
+    ctx.restore();
+  }
+
+  for (const pt of G.parts) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.life / pt.max);
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    ctx.restore();
+  }
+  for (const pp of G.pops) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - pp.t / pp.life);
+    ctx.fillStyle = pp.color;
+    ctx.font = '700 ' + pp.size + 'px Consolas,monospace';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = pp.color; ctx.shadowBlur = 10;
+    ctx.fillText(pp.text, pp.x, pp.y);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  if (G.flash > 0) {
+    ctx.fillStyle = 'rgba(251,113,133,' + (G.flash * 0.22) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function canvasPos(ev) {
+  const r = cv.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) / r.width * W, y: (ev.clientY - r.top) / r.height * H };
+}
+cv.addEventListener('pointerdown', ev => {
+  if (G.state !== 'play') return;
+  ev.preventDefault();
+  const p = canvasPos(ev);
+  const now = performance.now();
+  if (G.dot && Math.hypot(p.x - G.dot.x, p.y - G.dot.y) <= G.dot.r + 12) {
+    onHit(now - G.dot.born, G.dot.x, G.dot.y);
+  } else if (G.dot) {
+    onMiss(p.x, p.y);
+  }
+});
+window.addEventListener('keydown', ev => {
+  const k = ev.key.toLowerCase();
+  if (k === 'm') { toggleSound(); return; }
+  if (k === 'enter' || k === ' ') {
+    if (G.state === 'title' || G.state === 'over') { ev.preventDefault(); startGame(); }
+  }
+});
+els.snd.addEventListener('click', toggleSound);
+$('btnStart').addEventListener('click', startGame);
+$('endAgain').addEventListener('click', startGame);
+
+let lastT = performance.now();
+function tick() {
+  try {
+    const tMs = performance.now();
+    const dt = Math.min(0.05, (tMs - lastT) / 1000);
+    lastT = tMs;
+    G.shake = Math.max(0, G.shake - dt);
+    G.flash = Math.max(0, G.flash - dt);
+    G.goFlash = Math.max(0, G.goFlash - dt);
+    if (G.state === 'count') {
+      G.countT -= dt;
+      if (G.countT <= 0) { G.state = 'play'; G.timeLeft = DURATION; G.goFlash = 0.35; G.dot = null; spawnDot(); }
+    } else if (G.state === 'play') {
+      G.timeLeft -= dt;
+      updateFx(dt);
+      if (G.timeLeft <= 0) { G.timeLeft = 0; finish(); }
+    }
+    syncHud();
+    draw(tMs / 1000);
+  } catch (err) {
+    try {
+      let el = document.getElementById('loop-err');
+      if (!el) { el = document.createElement('pre'); el.id = 'loop-err'; el.style.cssText = 'position:fixed;left:0;top:0;background:#900;color:#fff;z-index:99999;padding:6px;margin:0;font-size:12px'; document.body.appendChild(el); }
+      el.textContent = 'LOOPERR: ' + (err && err.message);
+    } catch (e2) { }
+  }
+  requestAnimationFrame(tick);
+}
+function fitCanvas() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+$('best').textContent = getBest();
+syncHud();
+requestAnimationFrame(tick);
+
+// ------------------------------------------------ 自测(?sim=1 / ?demo=1)
+function runSim() {
+  const old = G.sound; G.sound = false;
+  let steps = 0, err = null, ok = false;
+  try {
+    startGame();
+    G.state = 'play'; G.countT = 0; G.timeLeft = DURATION; G.goFlash = 0; G.dot = null;
+    spawnDot();
+    while (G.state === 'play' && steps < DURATION * 60 + 120) {
+      const dt = 1 / 60; steps++;
+      G.timeLeft -= dt;
+      if (G.timeLeft <= 0) { G.timeLeft = 0; finish(); break; }
+      if (Math.random() < 0.86) {
+        if (G.dot) onHit(rnd(120, 420), G.dot.x, G.dot.y); else spawnDot();
+      } else {
+        onMiss(rnd(60, W - 60), rnd(60, H - 60));
+      }
+    }
+    ok = G.state === 'over' && G.hits > 20 && G.score > 0;
+  } catch (e) { err = e; ok = false; }
+  const el = document.createElement('pre');
+  el.id = 'sim';
+  el.textContent = (ok ? 'SIM OK ' : 'SIM FAIL ') + JSON.stringify({ state: G.state, hits: G.hits, misses: G.misses, score: G.score, maxCombo: G.maxCombo, avg: G.hits ? Math.round(G.sumMs / G.hits) : null, best: G.bestMs === Infinity ? null : Math.round(G.bestMs), err: err && err.message });
+  el.style.cssText = 'position:fixed;left:0;top:0;background:#000;color:#0f0;z-index:99999;padding:6px;margin:0;font-size:12px;white-space:pre-wrap;max-width:100%';
+  document.body.appendChild(el);
+  window.__RD_SIM__ = ok;
+  G.sound = old;
+}
+function runDemo() {
+  startGame();
+  G.state = 'play'; G.countT = 0; G.timeLeft = DURATION; G.goFlash = 0; G.dot = null;
+  onHit(182, W * 0.48, H * 0.42);
+  G.dot = { x: W * 0.52, y: H * 0.58, r: 30, born: performance.now() };
+  G.lastDot = { x: G.dot.x, y: G.dot.y };
+}
+const params = new URLSearchParams(location.search);
+if (params.get('sim')) runSim();
+if (params.get('demo')) runDemo();
+</script>
+</body>
+</html>

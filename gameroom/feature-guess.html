@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>看图识特征 · Feature Guess</title>
+<style>
+:root{
+  --bg:#060b15; --panel:rgba(14,26,47,.78); --line:rgba(120,170,230,.16);
+  --txt:#dbe6f7; --dim:#8296b4; --teal:#5eead4; --amber:#fbbf24; --red:#fb7185;
+  --sans:"Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --mono:Consolas,"Cascadia Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  margin:0;padding:16px;color:var(--txt);font-family:var(--sans);
+  background:radial-gradient(1000px 600px at 50% -10%,#12234a 0%,#060b15 62%) fixed,#060b15;
+  display:flex;align-items:center;justify-content:center;min-height:100vh;
+}
+#app{width:min(980px,100%);position:relative}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.brand{font-weight:700;font-size:18px;letter-spacing:1px;color:#e9f1ff}
+.brand .back{margin-left:14px;font-size:12px;color:#71839f;text-decoration:none;font-weight:400;letter-spacing:0}
+.brand .back:hover{color:var(--teal)}
+.brand .sub{font-size:10px;color:#5a7196;letter-spacing:2.5px;margin-left:8px;font-weight:400;font-family:var(--mono)}
+.stats{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stat{display:flex;flex-direction:column;align-items:center;min-width:52px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 10px}
+.stat label{font-size:10px;color:var(--dim);letter-spacing:1.5px}
+.stat b{font-family:var(--mono);font-size:16px;color:#e9f1ff;line-height:1.25}
+#snd{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--dim);cursor:pointer;font-size:14px;font-family:var(--sans)}
+#snd:hover{color:var(--teal);border-color:var(--teal)}
+#prompt{font-size:16px;color:#cfe2fb;margin:2px 2px 6px;letter-spacing:.5px;min-height:24px}
+#prompt .pt{color:var(--teal);font-family:var(--mono);font-size:11px;letter-spacing:2px;margin-right:10px;border:1px solid rgba(94,234,212,.3);padding:2px 7px;border-radius:5px}
+#timewrap{height:4px;background:rgba(120,170,230,.12);border-radius:2px;overflow:hidden;margin-bottom:8px}
+#timer{height:100%;width:0%;background:#5eead4;border-radius:2px}
+#stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#060b15;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 60%,rgba(3,6,12,.5) 100%)}
+#cv{display:block;width:100%;aspect-ratio:960/560}
+#options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.opt{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:11px;border:1px solid var(--line);background:var(--panel);color:#d5e2f7;font-family:var(--sans);font-size:15px;cursor:pointer;transition:.12s;text-align:left}
+.opt em{font-style:normal;font-family:var(--mono);font-size:11px;color:#8ea6c8;border:1px solid var(--line);padding:1px 6px;border-radius:5px;flex:none}
+.opt .hcan{display:none;flex:1;min-width:0;width:100%;height:58px;border-radius:6px;border:1px solid rgba(120,170,230,.18)}
+.opt:hover:not(:disabled){border-color:var(--teal);background:rgba(24,46,84,.9)}
+.opt:disabled{cursor:default}
+.opt.correct{border-color:var(--teal);background:rgba(16,72,64,.75);color:#eafffb;box-shadow:0 0 16px rgba(94,234,212,.2)}
+.opt.wrong{border-color:var(--red);background:rgba(84,22,34,.7);color:#ffd7de}
+.opt.dim{opacity:.45}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:92%;background:rgba(8,15,28,.96);border:1px solid rgba(94,234,212,.4);border-radius:12px;padding:10px 16px;z-index:4;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+#toast.bad{border-color:rgba(251,113,133,.55)}
+#toast .t-head{font-size:16px;font-weight:700;margin-bottom:2px}
+#toast.ok .t-head{color:var(--teal)}
+#toast.bad .t-head{color:var(--red)}
+#toast .t-know{font-size:13px;color:#b9c9e2;line-height:1.55}
+#toast .t-know b{color:var(--amber);margin-right:6px}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;z-index:5;
+  background:radial-gradient(600px 400px at 50% 42%,rgba(17,34,66,.94),rgba(5,9,18,.97))}
+.hidden{display:none!important}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:3px;color:var(--teal);opacity:.85}
+.overlay h1{margin:0;font-size:36px;letter-spacing:3px;background:linear-gradient(120deg,#eaf2ff,#8fd8ff 55%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.overlay h2{margin:0;font-size:26px;letter-spacing:2px;color:#e9f1ff}
+.tag{margin:0;color:#9db3d3;font-size:13px;max-width:600px;line-height:1.7}
+.how{margin:2px 0;font-size:13px;color:#a9bddb;line-height:1.9;text-align:left;background:rgba(10,20,38,.55);border:1px solid var(--line);border-radius:10px;padding:10px 16px;max-width:600px}
+.how b{color:var(--amber)}
+.btn{border:1px solid rgba(120,190,255,.35);background:rgba(20,38,70,.7);color:#dbe6f7;padding:11px 26px;border-radius:10px;font-size:15px;cursor:pointer;font-family:var(--sans);transition:.15s}
+.btn:hover{background:rgba(34,64,110,.95);border-color:var(--teal)}
+.btn.primary{background:linear-gradient(135deg,#0e7a6b,#1c9c88);border-color:var(--teal);color:#eafffb;font-weight:700;box-shadow:0 0 26px rgba(94,234,212,.22)}
+.btn.primary:hover{filter:brightness(1.12)}
+.key{font-family:var(--mono);font-size:11px;opacity:.7;margin-left:8px}
+.best{font-size:13px;color:var(--dim)}
+.best b{font-family:var(--mono);color:var(--teal);font-size:16px;margin-left:6px}
+.final{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin:4px 0 6px}
+.final div{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 16px;min-width:82px}
+.final span{font-size:11px;color:var(--dim);letter-spacing:1px}
+.final b{font-family:var(--mono);font-size:20px;color:#eafffb}
+footer{font-size:11px;color:#5f7292;margin-top:8px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media (max-width:640px){
+  body{padding:9px}
+  .overlay h1{font-size:26px}
+  .overlay h2{font-size:21px}
+  .brand .sub{display:none}
+  .stat{min-width:44px;padding:2px 7px}
+  #options{gap:7px}
+  .opt{font-size:13px;padding:9px 10px}
+  .how{font-size:12px;padding:8px 12px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">◈ 看图识特征<span class="sub">FEATURE GUESS</span><a class="back" href="index.html">← 游戏厅</a></div>
+    <div class="stats">
+      <div class="stat"><label>分数</label><b id="score">0</b></div>
+      <div class="stat"><label>连击</label><b id="combo">×1.0</b></div>
+      <div class="stat"><label>生命</label><b id="lives">♥♥♥</b></div>
+      <div class="stat"><label>回合</label><b id="round">0</b></div>
+      <button id="snd" title="声音开关 (M)">♪</button>
+    </div>
+  </header>
+  <div id="prompt"></div>
+  <div id="timewrap"><div id="timer"></div></div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="toast" class="hidden"></div>
+    <div id="titleOverlay" class="overlay">
+      <div class="kicker">IMAGE FEATURES · 15 秒一题</div>
+      <h1>看图识特征</h1>
+      <p class="tag">图片每次现场生成,四个选项里挑出最符合它的那个特征。</p>
+      <div class="how">
+        题目类型:<b>边缘方向</b> · <b>主色调</b> · <b>纹理细节</b> · <b>对称性</b> · <b>亮度分布</b><br>
+        鼠标点选项或按 <b>1-4</b>;答完看特征值与解析,再自动下一题<br>
+        3 条命,答错或超时扣 1 条,连对得分更高
+      </div>
+      <button id="btnStart" class="btn primary">开始看图<span class="key">Enter</span></button>
+      <div class="best">最高分 <b id="best">0</b></div>
+    </div>
+    <div id="endOverlay" class="overlay hidden">
+      <div class="kicker" id="endKicker">TIME UP</div>
+      <h2>本轮结束</h2>
+      <div class="final" id="endStats"></div>
+      <button id="endAgain" class="btn primary">再来一局<span class="key">Enter</span></button>
+    </div>
+  </div>
+  <div id="options" class="hidden"></div>
+  <footer>
+    <span>特征值都是现场算的:梯度直方图 · HSV · 拉普拉斯 · 翻转误差 · 亮度统计 · 照片来自 Lorem Picsum (Unsplash)</span>
+    <span>鼠标/键盘 1-4 选答案 · M 静音</span>
+  </footer>
+</div>
+
+<script>
+'use strict';
+window.addEventListener('error', function (ev) {
+  try {
+    let el = document.getElementById('jserr');
+    if (!el) { el = document.createElement('pre'); el.id = 'jserr'; el.style.cssText = 'position:fixed;left:0;top:0;background:#900;color:#fff;z-index:99999;padding:6px;margin:0;font-size:12px'; document.body.appendChild(el); }
+    el.textContent = 'JSERR: ' + ev.message + ' @' + ev.lineno + ':' + ev.colno;
+  } catch (e) { }
+});
+
+const W = 960, H = 560;
+const IMG_W = 480, IMG_H = 320;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let dpr = 1;
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function rr(g, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function grayOf(canvas) {
+  const w = canvas.width, h = canvas.height;
+  const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const g = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < w * h; i++, p += 4) g[i] = data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114;
+  return g;
+}
+function mkCanvas() { const c = document.createElement('canvas'); c.width = IMG_W; c.height = IMG_H; return c; }
+function rgb2hue(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (d < 1e-6) return 0;
+  let h;
+  if (mx === r) h = ((g - b) / d + 6) % 6;
+  else if (mx === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return h * 60;
+}
+
+// ------------------------------------------------ 画图小工具
+function paintShapes(g, rng, opt) {
+  const o = Object.assign({ n: 8, minR: 26, maxR: 90, minX: 0, maxX: IMG_W, minY: 0, maxY: IMG_H, hue: () => rnd(0, 360), sat: () => rnd(60, 90), light: () => rnd(40, 70), alpha: 0.9 }, opt || {});
+  for (let i = 0; i < o.n; i++) {
+    const x = rnd(o.minX, o.maxX), y = rnd(o.minY, o.maxY), s = rnd(o.minR, o.maxR);
+    g.fillStyle = 'hsla(' + Math.round(o.hue()) + ',' + Math.round(o.sat()) + '%,' + Math.round(o.light()) + '%,' + o.alpha + ')';
+    const kind = Math.floor(rng() * 3);
+    if (kind === 0) {
+      g.beginPath(); g.arc(x, y, s * 0.55, 0, Math.PI * 2); g.fill();
+    } else if (kind === 1) {
+      g.save(); g.translate(x, y); g.rotate(rnd(0, Math.PI)); g.fillRect(-s * 0.6, -s * 0.4, s * 1.2, s * 0.8); g.restore();
+    } else {
+      g.beginPath(); g.moveTo(x, y - s * 0.6); g.lineTo(x + s * 0.6, y + s * 0.5); g.lineTo(x - s * 0.6, y + s * 0.5); g.closePath(); g.fill();
+    }
+  }
+}
+
+// ------------------------------------------------ 五类题目
+const CATS = {
+  edge: {
+    name: '边缘方向', prompt: '这张图的主要边缘方向是?',
+    options: ['水平边缘居多', '竖直边缘居多', '斜向边缘居多', '几乎无边缘'],
+    explain: '梯度方向垂直于边缘:水平边缘的梯度是竖直的,按梯度主方向反推边缘方向。',
+    gen(idx) {
+      const c = mkCanvas(), g = c.getContext('2d'), w = IMG_W, h = IMG_H;
+      const warm = Math.random() < 0.5;
+      const baseHue = warm ? rnd(15, 60) : rnd(175, 260);
+      const lg = g.createLinearGradient(0, 0, w, h);
+      lg.addColorStop(0, 'hsl(' + Math.round(baseHue) + ',45%,10%)');
+      lg.addColorStop(1, 'hsl(' + Math.round((baseHue + 25) % 360) + ',55%,16%)');
+      g.fillStyle = lg; g.fillRect(0, 0, w, h);
+      if (idx < 3) {
+        const ang = idx === 0 ? rnd(-11, 11) : (idx === 1 ? 90 + rnd(-11, 11) : (Math.random() < 0.5 ? rnd(30, 34) : rnd(56, 60)));
+        const cols = [];
+        for (let i = 0; i < 5; i++) cols.push('hsl(' + Math.round((baseHue + rnd(-25, 25) + 360) % 360) + ',' + Math.round(rnd(55, 85)) + '%,' + Math.round(rnd(45, 75)) + '%)');
+        g.save(); g.translate(w / 2, h / 2); g.rotate(ang * Math.PI / 180);
+        const span = 720, n = 7 + Math.floor(Math.random() * 4), gap = span / n;
+        for (let i = 0; i < n; i++) {
+          g.fillStyle = cols[i % cols.length];
+          g.fillRect(-span / 2, -span / 2 + i * gap + gap * 0.12, span, gap * 0.68);
+        }
+        g.restore();
+      } else {
+        const rg = g.createRadialGradient(w * 0.4, h * 0.42, 10, w / 2, h / 2, 340);
+        rg.addColorStop(0, 'hsla(' + Math.round(baseHue) + ',40%,22%,.85)');
+        rg.addColorStop(1, 'hsla(' + Math.round(baseHue) + ',30%,6%,0)');
+        g.fillStyle = rg; g.fillRect(0, 0, w, h);
+      }
+      return c;
+    },
+    feat(c) {
+      const w = c.width, h = c.height, g = grayOf(c);
+      const bins = new Array(18).fill(0);
+      let sum = 0, cnt = 0;
+      for (let y = 1; y < h - 1; y += 2) {
+        for (let x = 1; x < w - 1; x += 2) {
+          const gx = -g[(y - 1) * w + x - 1] - 2 * g[y * w + x - 1] - g[(y + 1) * w + x - 1] + g[(y - 1) * w + x + 1] + 2 * g[y * w + x + 1] + g[(y + 1) * w + x + 1];
+          const gy = -g[(y - 1) * w + x - 1] - 2 * g[(y - 1) * w + x] - g[(y - 1) * w + x + 1] + g[(y + 1) * w + x - 1] + 2 * g[(y + 1) * w + x] + g[(y + 1) * w + x + 1];
+          const mag = Math.hypot(gx, gy);
+          sum += mag; cnt++;
+          if (mag > 12) {
+            let a = Math.atan2(gy, gx) * 180 / Math.PI;
+            a = ((a % 180) + 180) % 180;
+            bins[Math.floor(a / 10) % 18] += mag;
+          }
+        }
+      }
+      let bi = 0;
+      for (let i = 1; i < 18; i++) if (bins[i] > bins[bi]) bi = i;
+      const edge = (bi * 10 + 5 + 90) % 180;
+      const mean = sum / cnt;
+      let idx;
+      if (mean < 3.2) idx = 3;
+      else if (edge < 22.5 || edge >= 157.5) idx = 0;
+      else if (edge >= 67.5 && edge < 112.5) idx = 1;
+      else idx = 2;
+      // 越靠近判定边界越难
+      const bws = [22.5, 67.5, 112.5, 157.5];
+      let aDist = 1e9;
+      for (const b of bws) { let dd = Math.abs(edge - b); if (dd > 90) dd = 180 - dd; if (dd < aDist) aDist = dd; }
+      const hard = Math.min(aDist / 22.5, mean < 8 ? Math.abs(mean - 3.2) / 3.2 : 1);
+      return { idx: idx, hard: hard, metric: '平均梯度 ' + mean.toFixed(1) + ' · 主边缘方向 ' + Math.round(edge) + '°' };
+    }
+  },
+  color: {
+    name: '主色调', prompt: '这张图的主色调最接近?',
+    options: ['暖色为主', '冷色为主', '黑白灰', '多色混杂'],
+    explain: '把像素转到 HSV:饱和度低就是黑白灰;色相绕成一圈,分布散就是多色,集中在红橙黄或蓝紫就是暖/冷。',
+    gen(idx) {
+      const c = mkCanvas(), g = c.getContext('2d'), w = IMG_W, h = IMG_H;
+      let hs, sat, light;
+      if (idx === 0) {
+        hs = [rnd(2, 20), rnd(20, 45), rnd(45, 58)];
+        const lg = g.createLinearGradient(0, 0, w, h);
+        lg.addColorStop(0, 'hsl(' + Math.round(rnd(10, 30)) + ',60%,16%)');
+        lg.addColorStop(1, 'hsl(' + Math.round(rnd(30, 45)) + ',70%,26%)');
+        g.fillStyle = lg; g.fillRect(0, 0, w, h);
+        paintShapes(g, Math.random, { n: 8 + Math.floor(Math.random() * 5), hue: () => Math.random() < 0.18 ? rnd(175, 270) : hs[Math.floor(Math.random() * hs.length)], sat: () => rnd(45, 95), light: () => rnd(38, 75) });
+      } else if (idx === 1) {
+        hs = [rnd(175, 200), rnd(205, 240), rnd(245, 280)];
+        const lg = g.createLinearGradient(0, 0, w, h);
+        lg.addColorStop(0, 'hsl(' + Math.round(rnd(190, 220)) + ',60%,14%)');
+        lg.addColorStop(1, 'hsl(' + Math.round(rnd(240, 265)) + ',65%,24%)');
+        g.fillStyle = lg; g.fillRect(0, 0, w, h);
+        paintShapes(g, Math.random, { n: 8 + Math.floor(Math.random() * 5), hue: () => Math.random() < 0.18 ? rnd(5, 55) : hs[Math.floor(Math.random() * hs.length)], sat: () => rnd(45, 95), light: () => rnd(38, 75) });
+      } else if (idx === 2) {
+        const lg = g.createLinearGradient(0, 0, w, h);
+        lg.addColorStop(0, 'hsl(0,0%,14%)');
+        lg.addColorStop(1, 'hsl(0,0%,30%)');
+        g.fillStyle = lg; g.fillRect(0, 0, w, h);
+        const tint = Math.random() < 0.4;
+        paintShapes(g, Math.random, { n: 9, hue: () => rnd(0, 360), sat: () => tint ? rnd(6, 16) : 0, light: () => rnd(35, 85) });
+      } else {
+        g.fillStyle = '#0a0f1a'; g.fillRect(0, 0, w, h);
+        paintShapes(g, Math.random, { n: 7 + Math.floor(Math.random() * 9), hue: () => rnd(0, 360), sat: () => rnd(60, 95), light: () => rnd(40, 72) });
+      }
+      return c;
+    },
+    feat(c) {
+      const w = c.width, h = c.height;
+      const data = c.getContext('2d').getImageData(0, 0, w, h).data;
+      let satSum = 0, cnt = 0, hx = 0, hy = 0, ws = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        const r = data[i] / 255, g2 = data[i + 1] / 255, b = data[i + 2] / 255;
+        const mx = Math.max(r, g2, b), mn = Math.min(r, g2, b), d = mx - mn;
+        const sat = mx ? d / mx : 0;
+        satSum += sat; cnt++;
+        if (sat > 0.3 && mx > 0.12) {
+          const hh = rgb2hue(r, g2, b) * Math.PI / 180;
+          hx += Math.cos(hh) * sat; hy += Math.sin(hh) * sat; ws += sat;
+        }
+      }
+      const meanSat = satSum / cnt;
+      let idx, hard;
+      const satD = Math.abs(meanSat - 0.15) / 0.15;
+      if (meanSat < 0.15) { idx = 2; hard = Math.min(1, satD); }
+      else {
+        const R = ws ? Math.hypot(hx, hy) / ws : 0;
+        if (R < 0.5) { idx = 3; hard = Math.min(1, Math.abs(R - 0.5) / 0.5, satD); }
+        else {
+          let hue = Math.atan2(hy, hx) * 180 / Math.PI;
+          if (hue < 0) hue += 360;
+          idx = (hue >= 150 && hue < 300) ? 1 : 0;
+          const hd = Math.min(Math.abs(hue - 150), Math.abs(hue - 300));
+          hard = Math.min(1, Math.abs(R - 0.5) / 0.5, hd / 90, satD);
+        }
+      }
+      return { idx: idx, hard: hard, metric: '平均饱和度 ' + meanSat.toFixed(2) };
+    }
+  },
+  texture: {
+    name: '纹理细节', prompt: '这张图的细节纹理属于?',
+    options: ['几乎没有细节', '细节较少', '细节较多', '细节极多'],
+    explain: '拉普拉斯算子对相邻像素的突变很敏感,平均响应越大,高频细节越多。',
+    gen(idx) {
+      const c = mkCanvas(), g = c.getContext('2d'), w = IMG_W, h = IMG_H;
+      const lg = g.createLinearGradient(0, 0, w, h);
+      lg.addColorStop(0, '#0c1728'); lg.addColorStop(1, '#13233d');
+      g.fillStyle = lg; g.fillRect(0, 0, w, h);
+      if (idx === 0) {
+        const rg = g.createRadialGradient(w * 0.45, h * 0.42, 10, w / 2, h / 2, 360);
+        rg.addColorStop(0, 'rgba(90,140,210,.28)'); rg.addColorStop(1, 'rgba(10,20,40,0)');
+        g.fillStyle = rg; g.fillRect(0, 0, w, h);
+        if (Math.random() < 0.6) {
+          g.save(); g.filter = 'blur(' + rnd(16, 40).toFixed(0) + 'px)';
+          paintShapes(g, Math.random, { n: 2 + Math.floor(Math.random() * 3), minR: 90, maxR: 220, hue: () => rnd(170, 260), sat: () => rnd(35, 60), light: () => rnd(30, 55), alpha: 0.55 });
+          g.restore();
+        }
+      } else if (idx === 1) {
+        g.save();
+        g.filter = 'blur(' + rnd(3, 18).toFixed(0) + 'px)';
+        paintShapes(g, Math.random, { n: 2 + Math.floor(Math.random() * 4), minR: 80, maxR: 200, hue: () => rnd(170, 260), sat: () => rnd(45, 70), light: () => rnd(40, 65), alpha: 0.75 });
+        g.restore();
+      } else if (idx === 2) {
+        paintShapes(g, Math.random, { n: 4 + Math.floor(Math.random() * 11), minR: 14, maxR: 80, hue: () => rnd(160, 290), sat: () => rnd(55, 85), light: () => rnd(45, 72), alpha: 0.92 });
+      } else {
+        const n = Math.floor(rnd(300, 12000));
+        for (let i = 0; i < n; i++) {
+          g.fillStyle = 'hsl(' + Math.round(rnd(160, 290)) + ',' + Math.round(rnd(40, 80)) + '%,' + Math.round(rnd(55, 95)) + '%)';
+          const s = rnd(1, 2.6);
+          g.fillRect(rnd(0, w), rnd(0, h), s, s);
+        }
+      }
+      return c;
+    },
+    feat(c) {
+      const w = c.width, h = c.height, g = grayOf(c);
+      let sum = 0, cnt = 0;
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = y * w + x;
+          sum += Math.abs(4 * g[i] - g[i - w] - g[i + w] - g[i - 1] - g[i + 1]);
+          cnt++;
+        }
+      }
+      const mean = sum / cnt;
+      let idx;
+      if (mean < 0.5) idx = 0;
+      else if (mean < 2.5) idx = 1;
+      else if (mean < 9) idx = 2;
+      else idx = 3;
+      const hard = Math.min(1, Math.abs(mean - 0.5) / 0.5, Math.abs(mean - 2.5) / 2.5, Math.abs(mean - 9) / 9);
+      return { idx: idx, hard: hard, metric: '拉普拉斯能量 ' + mean.toFixed(2) };
+    }
+  },
+  symmetry: {
+    name: '对称性', prompt: '这张图的对称性属于?',
+    options: ['左右对称', '上下对称', '中心对称', '不对称'],
+    explain: '把图左右翻转、上下翻转、旋转 180° 后和原图逐像素比,平均误差最小的那种就是答案;都大就是不对称。',
+    gen(idx) {
+      const c = mkCanvas(), g = c.getContext('2d'), w = IMG_W, h = IMG_H;
+      const lg = g.createLinearGradient(0, 0, w, h);
+      lg.addColorStop(0, '#0d1a30'); lg.addColorStop(1, '#12233d');
+      g.fillStyle = lg; g.fillRect(0, 0, w, h);
+      const t = mkCanvas(), tg = t.getContext('2d');
+      if (idx === 0) {
+        paintShapes(tg, Math.random, { n: 6, minR: 30, maxR: 80, minX: 30, maxX: 200, minY: 30, maxY: 290, hue: () => rnd(160, 290), sat: () => rnd(60, 90), light: () => rnd(45, 72) });
+        g.drawImage(t, 0, 0);
+        g.save(); g.translate(w, 0); g.scale(-1, 1); g.drawImage(t, 0, 0); g.restore();
+      } else if (idx === 1) {
+        paintShapes(tg, Math.random, { n: 6, minR: 30, maxR: 80, minX: 30, maxX: 450, minY: 24, maxY: 120, hue: () => rnd(160, 290), sat: () => rnd(60, 90), light: () => rnd(45, 72) });
+        g.drawImage(t, 0, 0);
+        g.save(); g.translate(0, h); g.scale(1, -1); g.drawImage(t, 0, 0); g.restore();
+      } else if (idx === 2) {
+        paintShapes(tg, Math.random, { n: 6, minR: 30, maxR: 80, minX: 30, maxX: 450, minY: 24, maxY: 120, hue: () => rnd(160, 290), sat: () => rnd(60, 90), light: () => rnd(45, 72) });
+        g.drawImage(t, 0, 0);
+        g.save(); g.translate(w, h); g.rotate(Math.PI); g.drawImage(t, 0, 0); g.restore();
+      } else {
+        paintShapes(g, Math.random, { n: 9, minR: 30, maxR: 90, hue: () => rnd(160, 290), sat: () => rnd(60, 90), light: () => rnd(45, 72), alpha: 0.85 });
+      }
+      // 偶尔加一点不对称的小东西,让翻转误差靠近阈值(选项更难)
+      if (Math.random() < 0.75) {
+        const kk = 1 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < kk; i++) {
+          g.save();
+          g.globalAlpha = rnd(0.10, 0.40);
+          g.fillStyle = 'hsl(' + Math.round(rnd(150, 300)) + ',70%,65%)';
+          const sx = rnd(20, IMG_W - 20), sy = rnd(20, IMG_H - 20), sr = rnd(8, 26);
+          g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill();
+          g.restore();
+        }
+      }
+      return c;
+    },
+    feat(c) {
+      const w = c.width, h = c.height, g = grayOf(c);
+      const step = 4, gw = Math.floor(w / step), gh = Math.floor(h / step);
+      const a = new Float32Array(gw * gh);
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) a[y * gw + x] = g[(y * step + 2) * w + (x * step + 2)];
+      let dlr = 0, dud = 0, drot = 0;
+      const n = gw * gh;
+      for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) {
+          const v = a[y * gw + x];
+          dlr += Math.abs(v - a[y * gw + (gw - 1 - x)]);
+          dud += Math.abs(v - a[(gh - 1 - y) * gw + x]);
+          drot += Math.abs(v - a[(gh - 1 - y) * gw + (gw - 1 - x)]);
+        }
+      }
+      dlr /= n; dud /= n; drot /= n;
+      const mn = Math.min(dlr, dud, drot);
+      const sorted = [dlr, dud, drot].slice().sort((a, b) => a - b);
+      const hard = Math.min(1, Math.abs(mn - 10) / 10, (sorted[1] - sorted[0]) / 10);
+      let idx;
+      if (mn > 10) idx = 3;
+      else if (mn === dlr) idx = 0;
+      else if (mn === dud) idx = 1;
+      else idx = 2;
+      return { idx: idx, hard: hard, metric: '翻转误差 ' + mn.toFixed(1) };
+    }
+  },
+  brightness: {
+    name: '亮度分布', prompt: '这张图的亮度分布属于?',
+    options: ['暗部居多', '中间调居多', '亮部居多', '亮度很均匀'],
+    explain: '灰度均值和标准差:均值小偏暗、大偏亮;标准差很小说明整张图亮度很均匀。',
+    gen(idx) {
+      const c = mkCanvas(), g = c.getContext('2d'), w = IMG_W, h = IMG_H;
+      const hue = rnd(180, 265);
+      if (idx === 0) {
+        g.fillStyle = 'hsl(' + Math.round(hue) + ',35%,' + Math.round(rnd(6, 12)) + '%)'; g.fillRect(0, 0, w, h);
+        g.save(); g.filter = 'blur(' + rnd(2, 10).toFixed(0) + 'px)';
+        paintShapes(g, Math.random, { n: 5 + Math.floor(Math.random() * 5), minR: 40, maxR: 150, hue: () => rnd(190, 270), sat: () => rnd(40, 70), light: () => rnd(16, 55), alpha: 0.9 });
+        g.restore();
+      } else if (idx === 1) {
+        g.fillStyle = 'hsl(' + Math.round(hue) + ',30%,' + Math.round(rnd(36, 52)) + '%)'; g.fillRect(0, 0, w, h);
+        paintShapes(g, Math.random, { n: 4 + Math.floor(Math.random() * 5), minR: 36, maxR: 120, hue: () => rnd(190, 270), sat: () => rnd(40, 70), light: () => rnd(12, 42), alpha: 0.9 });
+        paintShapes(g, Math.random, { n: 4 + Math.floor(Math.random() * 5), minR: 36, maxR: 120, hue: () => rnd(190, 270), sat: () => rnd(40, 70), light: () => rnd(58, 88), alpha: 0.9 });
+      } else if (idx === 2) {
+        g.fillStyle = 'hsl(' + Math.round(hue) + ',25%,' + Math.round(rnd(88, 97)) + '%)'; g.fillRect(0, 0, w, h);
+        g.save(); g.filter = 'blur(' + rnd(2, 8).toFixed(0) + 'px)';
+        paintShapes(g, Math.random, { n: 4 + Math.floor(Math.random() * 5), minR: 40, maxR: 150, hue: () => rnd(190, 280), sat: () => rnd(35, 65), light: () => rnd(52, 88), alpha: 0.9 });
+        g.restore();
+      } else {
+        g.fillStyle = 'hsl(' + Math.round(hue) + ',18%,' + Math.round(rnd(38, 62)) + '%)'; g.fillRect(0, 0, w, h);
+        const rg = g.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, 360);
+        rg.addColorStop(0, 'rgba(255,255,255,.12)'); rg.addColorStop(1, 'rgba(0,0,0,.16)');
+        g.fillStyle = rg; g.fillRect(0, 0, w, h);
+        if (Math.random() < 0.6) {
+          paintShapes(g, Math.random, { n: 3, minR: 50, maxR: 150, hue: () => rnd(190, 270), sat: () => 20, light: () => rnd(40, 62), alpha: 0.12 });
+        }
+      }
+      return c;
+    },
+    feat(c) {
+      const g = grayOf(c), n = g.length;
+      let sum = 0, sq = 0;
+      for (let i = 0; i < n; i++) { sum += g[i]; sq += g[i] * g[i]; }
+      const mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+      let idx;
+      if (sd < 7) idx = 3;
+      else if (mean < 85) idx = 0;
+      else if (mean > 175) idx = 2;
+      else idx = 1;
+      const hard = Math.min(1, Math.abs(sd - 7) / 7, Math.abs(mean - 85) / 85, Math.abs(mean - 175) / 175);
+      return { idx: idx, hard: hard, metric: '平均亮度 ' + mean.toFixed(0) + ' · 标准差 ' + sd.toFixed(1) };
+    }
+  },
+  histogram: {
+    name: '灰度直方图', prompt: '这张图的灰度直方图是哪一个?',
+    options: ['第 1 个直方图', '第 2 个直方图', '第 3 个直方图', '第 4 个直方图'],
+    explain: '直方图统计每个灰度级上有多少像素:横轴从暗到亮(0-255),纵轴是像素数量。主要看峰在哪、峰有多宽。',
+    gen() {
+      const g2 = ['texture', 'color', 'brightness'][Math.floor(Math.random() * 3)];
+      return CATS[g2].gen(Math.floor(Math.random() * 4));
+    },
+    feat() { return { idx: 0, hard: 1, metric: '灰度直方图 64 档' }; }
+  }
+};
+const CAT_KEYS = ['edge', 'color', 'texture', 'symmetry', 'brightness', 'histogram'];
+const CAT_TAG = { edge: 'EDGE', color: 'COLOR', texture: 'TEXTURE', symmetry: 'SYMMETRY', brightness: 'BRIGHTNESS', histogram: 'HISTOGRAM' };
+
+// ------------------------------------------------ 照片图库(Lorem Picsum / Unsplash,本地 44 张)
+const GALLERY = ['g01.jpg','g02.jpg','g03.jpg','g04.jpg','g05.jpg','g06.jpg','g07.jpg','g08.jpg','g09.jpg','g10.jpg','g11.jpg','g12.jpg','g13.jpg','g14.jpg','g15.jpg','g16.jpg','g17.jpg','g18.jpg','g19.jpg','g20.jpg','g21.jpg','g22.jpg','g23.jpg','g24.jpg','g25.jpg','g26.jpg','g27.jpg','g28.jpg','g29.jpg','g30.jpg','g31.jpg','g32.jpg','g33.jpg','g34.jpg','g35.jpg','g36.jpg','g37.jpg','g38.jpg','g39.jpg','g40.jpg','g41.jpg','g42.jpg','g43.jpg','g44.jpg'];
+const GALLERY_BASE = 'img/gallery/';
+const PHOTO_POOL = [];
+const PHOTO_DECK = [];
+let photoPending = 0;
+function ensurePhotoBatch() {
+  if (PHOTO_POOL.length + photoPending > 0) return;
+  if (PHOTO_DECK.length < 5) {
+    PHOTO_DECK.length = 0;
+    for (let i = 0; i < GALLERY.length; i++) PHOTO_DECK.push(GALLERY[i]);
+    shuffle(PHOTO_DECK);
+  }
+  const names = PHOTO_DECK.splice(0, 5);
+  names.forEach(function (f) {
+    photoPending++;
+    const im = new Image();
+    im.onload = function () {
+      try {
+        const c = document.createElement('canvas'); c.width = IMG_W; c.height = IMG_H;
+        c.getContext('2d').drawImage(im, 0, 0, IMG_W, IMG_H);
+        PHOTO_POOL.push(c);
+      } catch (e) { }
+      photoPending--;
+    };
+    im.onerror = function () { photoPending--; };
+    im.src = GALLERY_BASE + f;
+  });
+}
+function pickPhoto() {
+  if (!PHOTO_POOL.length) { ensurePhotoBatch(); return null; }
+  const c = PHOTO_POOL.shift();
+  if (!PHOTO_POOL.length) ensurePhotoBatch();  // 这批用完了,再抽下一批 5 张
+  return c;
+}
+ensurePhotoBatch();  // 启动时只随机加载 5 张,不把 44 张全拉进来
+
+// ------------------------------------------------ 选题(照片 / 生成图 / 直方图)
+function histogramOf(canvas, nb) {
+  const g = grayOf(canvas), out = new Array(nb).fill(0);
+  for (let i = 0; i < g.length; i++) {
+    let b = Math.floor(g[i] / 256 * nb);
+    if (b < 0) b = 0;
+    if (b >= nb) b = nb - 1;
+    out[b]++;
+  }
+  const mx = Math.max.apply(null, out) || 1;
+  return out.map(function (v) { return v / mx; });
+}
+function shiftHist(h, f) {
+  const n = h.length, out = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let j = Math.round(i * f);
+    if (j < 0) j = 0;
+    if (j > n - 1) j = n - 1;
+    out[j] += h[i];
+  }
+  return out;
+}
+function invertHist(h) { return h.slice().reverse(); }
+function smoothHist(h) {
+  const n = h.length, out = h.slice();
+  for (let i = 1; i < n - 1; i++) out[i] = (h[i - 1] + 2 * h[i] + h[i + 1]) / 4;
+  return out;
+}
+function stretchHist(h, f) {
+  const n = h.length, out = new Array(n).fill(0), c = (n - 1) / 2;
+  for (let i = 0; i < n; i++) {
+    let j = Math.round(c + (i - c) * f);
+    if (j < 0) j = 0;
+    if (j > n - 1) j = n - 1;
+    out[j] += h[i];
+  }
+  return out;
+}
+function drawHist(cvEl, h) {
+  const g = cvEl.getContext('2d'), w = cvEl.width, hh = cvEl.height;
+  g.clearRect(0, 0, w, hh);
+  g.fillStyle = '#0a1322'; g.fillRect(0, 0, w, hh);
+  const pad = 6, base = hh - 9, n = h.length, bw = (w - pad * 2) / n;
+  for (let i = 0; i < n; i++) {
+    const bh = Math.max(1, h[i] * (base - 4));
+    g.fillStyle = i > n * 2 / 3 ? '#8fd8ff' : '#5eead4';
+    g.fillRect(pad + i * bw + 0.5, base - bh, Math.max(1, bw - 1), bh);
+  }
+  g.strokeStyle = 'rgba(120,170,230,.35)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(pad, base + 0.5); g.lineTo(w - pad, base + 0.5); g.stroke();
+  g.fillStyle = 'rgba(140,165,200,.7)'; g.font = '9px Consolas,monospace';
+  g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('暗', pad, 2);
+  g.textAlign = 'right'; g.fillText('亮', w - pad, 2);
+}
+function makeSymPhoto(src, idx) {
+  const c = mkCanvas(), g = c.getContext('2d'), w = IMG_W, h = IMG_H;
+  if (idx === 0) {
+    g.drawImage(src, 0, 0, w / 2, h, 0, 0, w / 2, h);
+    g.save(); g.translate(w, 0); g.scale(-1, 1); g.drawImage(src, 0, 0, w / 2, h, 0, 0, w / 2, h); g.restore();
+  } else if (idx === 1) {
+    g.drawImage(src, 0, 0, w, h / 2, 0, 0, w, h / 2);
+    g.save(); g.translate(0, h); g.scale(1, -1); g.drawImage(src, 0, 0, w, h / 2, 0, 0, w, h / 2); g.restore();
+  } else if (idx === 2) {
+    g.drawImage(src, 0, 0, w, h / 2, 0, 0, w, h / 2);
+    g.save(); g.translate(w, h); g.rotate(Math.PI); g.drawImage(src, 0, 0, w, h / 2, 0, 0, w, h / 2); g.restore();
+  } else {
+    g.drawImage(src, 0, 0, w, h);
+  }
+  return c;
+}
+function makeGenerated(cat) {
+  const def = CATS[cat];
+  let best = null, fallback = null;
+  for (let t = 0; t < 6; t++) {
+    const target = Math.floor(Math.random() * 4);
+    const canvas = def.gen(target);
+    const res = def.feat(canvas);
+    const item = { canvas: canvas, res: res };
+    fallback = item;
+    if (res.idx === target) {
+      if (!best || (res.hard || 0) < (best.res.hard || 0)) best = item;
+    }
+  }
+  return best || fallback;
+}
+function makeHistogramRound() {
+  let canvas = null, source = 'gen';
+  if (PHOTO_POOL.length && (FORCE_PHOTO || Math.random() < 0.7)) { canvas = pickPhoto(); source = 'photo'; }
+  if (!canvas) { canvas = CATS.histogram.gen(); source = 'gen'; }
+  const nb = 64;
+  const h = histogramOf(canvas, nb);
+  const variants = ['shift:0.82', 'shift:1.2', 'shift:0.9', 'shift:1.1', 'invert', 'smooth', 'stretch:1.28', 'stretch:0.78'];
+  shuffle(variants);
+  const hists = [h];
+  for (let i = 0; i < 3; i++) {
+    const v = variants[i], parts = v.split(':');
+    if (parts[0] === 'invert') hists.push(invertHist(h));
+    else if (parts[0] === 'smooth') hists.push(smoothHist(h));
+    else if (parts[0] === 'shift') hists.push(shiftHist(h, parseFloat(parts[1])));
+    else hists.push(stretchHist(h, parseFloat(parts[1])));
+  }
+  const order = shuffle([0, 1, 2, 3]);
+  const correctSlot = order.indexOf(0);
+  return { canvas: canvas, source: source, hist: true, hists: hists, histOrder: order, res: { idx: correctSlot, hard: 0, metric: '灰度直方图 64 档' } };
+}
+function makeRoundData(cat) {
+  if (cat === 'histogram') return makeHistogramRound();
+  const def = CATS[cat];
+  if (cat === 'symmetry' && PHOTO_POOL.length && (FORCE_PHOTO || Math.random() < 0.5)) {
+    for (let t = 0; t < 8; t++) {
+      const target = Math.floor(Math.random() * 4);
+      const src = pickPhoto();
+      if (!src) break;
+      const canvas = makeSymPhoto(src, target);
+      const res = def.feat(canvas);
+      if (res.idx === target) return { canvas: canvas, res: res, source: 'photo' };
+    }
+  }
+  if (cat !== 'edge' && PHOTO_POOL.length && (FORCE_PHOTO || Math.random() < 0.55)) {
+    const src = pickPhoto();
+    if (src) return { canvas: src, res: def.feat(src), source: 'photo' };
+  }
+  const item = makeGenerated(cat);
+  item.source = 'gen';
+  return item;
+}
+
+// ------------------------------------------------ 状态 / DOM
+const els = {
+  score: $('score'), combo: $('combo'), lives: $('lives'), round: $('round'),
+  prompt: $('prompt'), timer: $('timer'), toast: $('toast'),
+  title: $('titleOverlay'), end: $('endOverlay'), snd: $('snd')
+};
+const optBtns = [];
+for (let i = 0; i < 4; i++) {
+  const b = document.createElement('button');
+  b.className = 'opt'; b.disabled = true;
+  b.innerHTML = '<em>' + (i + 1) + '</em><span></span><canvas class="hcan" width="240" height="76"></canvas>';
+  b.addEventListener('click', () => answer(i));
+  $('options').appendChild(b);
+  optBtns.push(b);
+}
+
+let FORCE_PHOTO = false;
+let FREEZE = false;
+const G = {
+  state: 'title', phase: 'idle',        // state: title|play|over  phase: play|reveal
+  score: 0, combo: 0, maxCombo: 0, lives: 3, round: 0,
+  correct: 0, total: 0, best: 0,
+  cat: null, data: null,
+  timeLeft: 0, timeLimit: 15, revealAt: 0,
+  bag: [], sound: true, pops: [], shake: 0, flash: 0
+};
+window.__FG__ = G;
+try { G.best = parseInt(localStorage.getItem('featureguess.best') || '0', 10) || 0; } catch (e) { G.best = 0; }
+
+let AC = null;
+function beep(freq, dur, type, vol, when) {
+  if (!G.sound) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), gn = AC.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    o.connect(gn); gn.connect(AC.destination);
+    const t0 = AC.currentTime + (when || 0);
+    gn.gain.setValueAtTime(0.0001, t0);
+    gn.gain.exponentialRampToValueAtTime(vol || 0.04, t0 + 0.01);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  } catch (e) { }
+}
+function toggleSound() { G.sound = !G.sound; els.snd.textContent = G.sound ? '♪' : '✕'; }
+
+function syncHud() {
+  els.score.textContent = G.score;
+  els.combo.textContent = '×' + (1 + Math.min(G.combo, 9) * 0.1).toFixed(1);
+  els.lives.textContent = '♥'.repeat(Math.max(0, G.lives)) + '♡'.repeat(Math.max(0, 3 - G.lives));
+  els.round.textContent = G.round;
+  let p = 0;
+  if (G.state === 'play' && G.phase === 'play') p = Math.max(0, Math.min(1, G.timeLeft / G.timeLimit));
+  els.timer.style.width = (p * 100) + '%';
+  els.timer.style.background = p > 0.5 ? 'linear-gradient(90deg,#2dd4bf,#5eead4)' : p > 0.25 ? 'linear-gradient(90deg,#f59e0b,#fbbf24)' : 'linear-gradient(90deg,#e11d48,#fb7185)';
+}
+
+function startGame(forceCat) {
+  G.state = 'play'; G.phase = 'idle';
+  G.score = 0; G.combo = 0; G.maxCombo = 0; G.lives = 3; G.round = 0;
+  G.correct = 0; G.total = 0; G.bag = []; G.pops = []; G.shake = 0; G.flash = 0;
+  G.cat = null; G.data = null;
+  els.title.classList.add('hidden');
+  els.end.classList.add('hidden');
+  hideToast();
+  lastT = performance.now();
+  nextRound(forceCat);
+}
+function nextRound(forceCat) {
+  G.round++;
+  let cat;
+  if (forceCat && CATS[forceCat]) { cat = forceCat; G.bag = []; }
+  else {
+    if (!G.bag.length) {
+      G.bag = CAT_KEYS.slice();
+      shuffle(G.bag);
+      if (G.bag.length > 1 && G.bag[G.bag.length - 1] === G.cat) { const t = G.bag[0]; G.bag[0] = G.bag[G.bag.length - 1]; G.bag[G.bag.length - 1] = t; }
+    }
+    cat = G.bag.pop();
+  }
+  G.cat = cat;
+  const def = CATS[cat];
+  const item = makeRoundData(cat);
+  const res = item.res;
+  let truth, order;
+  if (item.hist) {
+    truth = res.idx;            // 正确直方图所在的那一格
+    order = [0, 1, 2, 3];
+  } else {
+    truth = res.idx;            // 正确选项在 options 里的下标
+    order = shuffle([0, 1, 2, 3]); // order[slot] = 原选项下标
+  }
+  G.data = { cat: cat, canvas: item.canvas, truth: truth, order: order, metric: res.metric, answer: null, hist: !!item.hist, hists: item.hists || null, histOrder: item.histOrder || null, source: item.source || 'gen' };
+  if (item.hist) {
+    optBtns.forEach(function (b, slot) {
+      b.disabled = false; b.className = 'opt';
+      const sp = b.querySelector('span'); sp.textContent = ''; sp.style.display = 'none';
+      const cvs = b.querySelector('canvas'); cvs.style.display = 'block';
+      drawHist(cvs, item.hists[item.histOrder[slot]]);
+    });
+  } else {
+    optBtns.forEach(function (b, slot) {
+      b.disabled = false; b.className = 'opt';
+      const sp = b.querySelector('span'); sp.style.display = ''; sp.textContent = def.options[order[slot]];
+      const cvs = b.querySelector('canvas'); cvs.style.display = 'none';
+    });
+  }
+  $('options').classList.remove('hidden');
+  G.phase = 'play';
+  G.total++;
+  G.timeLimit = Math.max(8, 15 - Math.floor((G.round - 1) / 4));
+  G.timeLeft = G.timeLimit;
+  els.prompt.innerHTML = '<span class="pt">' + CAT_TAG[cat] + '</span>第 ' + G.round + ' 题 · ' + def.prompt;
+  hideToast();
+  syncHud();
+}
+function hideToast() { els.toast.classList.add('hidden'); }
+function showToast(ok, title, know) {
+  els.toast.className = ok ? 'ok' : 'bad';
+  els.toast.innerHTML = '<div class="t-head">' + (ok ? '✓ ' : '✗ ') + title + '</div><div class="t-know"><b>知识点</b>' + know + '</div>';
+  els.toast.classList.remove('hidden');
+}
+function answer(slot) {
+  if (G.state !== 'play' || G.phase !== 'play') return;
+  const d = G.data;
+  const picked = d.order[slot];
+  d.answer = slot;
+  G.phase = 'reveal';
+  const ok = picked === d.truth;
+  // 标记按钮
+  optBtns.forEach((b, s) => {
+    b.disabled = true;
+    const orig = d.order[s];
+    if (orig === d.truth) b.className = 'opt correct';
+    else if (s === slot) b.className = 'opt wrong';
+    else b.className = 'opt dim';
+  });
+  if (ok) {
+    G.combo++; if (G.combo > G.maxCombo) G.maxCombo = G.combo;
+    G.correct++;
+    const m = 1 + Math.min(G.combo - 1, 9) * 0.1;
+    const gain = Math.round((100 + G.timeLeft * 12) * m);
+    G.score += gain;
+    showToast(true, '答对了! +' + gain, CATS[d.cat].explain + ' 特征值:' + d.metric);
+    beep(760, 0.08, 'triangle', 0.04); beep(1100, 0.1, 'triangle', 0.04, 0.08);
+  } else {
+    G.combo = 0; G.lives--;
+    showToast(false, '答案是「' + CATS[d.cat].options[d.truth] + '」', CATS[d.cat].explain + ' 特征值:' + d.metric);
+    G.shake = 0.3; G.flash = 0.5;
+    beep(150, 0.18, 'sawtooth', 0.06);
+  }
+  const delay = G.lives <= 0 ? 1800 : (ok ? 1500 : 2600);
+  G.revealAt = performance.now() + (FREEZE ? 1e9 : delay);
+  clearTimeout(G.revealTimer);
+  if (!FREEZE) G.revealTimer = setTimeout(function () { if (G.phase === 'reveal') continueRound(); }, delay + 80);
+  syncHud();
+}
+function timeoutRound() {
+  if (G.phase !== 'play') return;
+  G.combo = 0; G.lives--;
+  G.phase = 'reveal';
+  const d = G.data;
+  optBtns.forEach((b, s) => {
+    b.disabled = true;
+    b.className = d.order[s] === d.truth ? 'opt correct' : 'opt dim';
+  });
+  showToast(false, '超时了,答案是「' + CATS[d.cat].options[d.truth] + '」', CATS[d.cat].explain + ' 特征值:' + d.metric);
+  G.shake = 0.3; G.flash = 0.5;
+  beep(130, 0.2, 'sawtooth', 0.06);
+  G.revealAt = performance.now() + (FREEZE ? 1e9 : 2600);
+  clearTimeout(G.revealTimer);
+  if (!FREEZE) G.revealTimer = setTimeout(function () { if (G.phase === 'reveal') continueRound(); }, 2680);
+  syncHud();
+}
+function continueRound() {
+  if (G.phase !== 'reveal') return;
+  clearTimeout(G.revealTimer);
+  hideToast();
+  if (G.lives <= 0) { gameOver(); return; }
+  nextRound();
+}
+function gameOver() {
+  if (G.state === 'over') return;
+  G.state = 'over'; G.phase = 'idle';
+  if (G.score > G.best) {
+    G.best = G.score;
+    try { localStorage.setItem('featureguess.best', String(G.best)); } catch (e) { }
+  }
+  $('best').textContent = G.best;
+  $('endKicker').textContent = 'GAME OVER';
+  $('endStats').innerHTML =
+    '<div><span>分数</span><b>' + G.score + '</b></div>' +
+    '<div><span>回合</span><b>' + G.round + '</b></div>' +
+    '<div><span>答对</span><b>' + G.correct + ' / ' + G.total + '</b></div>' +
+    '<div><span>最高连击</span><b>' + G.maxCombo + '</b></div>' +
+    '<div><span>最高分</span><b>' + G.best + '</b></div>';
+  els.end.classList.remove('hidden');
+  optBtns.forEach(b => { b.disabled = true; });
+  $('options').classList.add('hidden');
+  beep(660, 0.1, 'triangle', 0.05); beep(440, 0.2, 'triangle', 0.04, 0.12);
+}
+
+// ------------------------------------------------ 绘制
+function draw(nowSec) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bg = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, W * 0.75);
+  bg.addColorStop(0, '#122345'); bg.addColorStop(1, '#060b15');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(100,150,220,.06)'; ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.restore();
+  if (G.state === 'title' || !G.data) return;
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() * 2 - 1) * G.shake * 18, (Math.random() * 2 - 1) * G.shake * 18);
+  const ix = (W - IMG_W) / 2, iy = 64;
+  // 画框
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,20,38,.85)';
+  rr(ctx, ix - 10, iy - 10, IMG_W + 20, IMG_H + 20, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(94,234,212,.35)'; ctx.lineWidth = 2;
+  rr(ctx, ix - 10, iy - 10, IMG_W + 20, IMG_H + 20, 14); ctx.stroke();
+  ctx.restore();
+  ctx.drawImage(G.data.canvas, ix, iy, IMG_W, IMG_H);
+  // 答题后显示特征值
+  if (G.phase === 'reveal' && G.data.metric) {
+    ctx.save();
+    ctx.fillStyle = '#8fd8ff';
+    ctx.font = '600 16px Consolas,monospace';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#8fd8ff'; ctx.shadowBlur = 10;
+    ctx.fillText('特征值:' + G.data.metric, W / 2, iy + IMG_H + 58);
+    ctx.restore();
+  }
+  ctx.restore();
+  if (G.flash > 0) {
+    ctx.fillStyle = 'rgba(251,113,133,' + (G.flash * 0.22) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+// ------------------------------------------------ 输入 / 循环
+window.addEventListener('keydown', ev => {
+  const k = ev.key.toLowerCase();
+  if (k === 'm') { toggleSound(); return; }
+  if (G.state === 'play') {
+    if (G.phase === 'reveal') {
+      if (k === ' ' || k === 'enter') { ev.preventDefault(); continueRound(); }
+      return;
+    }
+    if (k >= '1' && k <= '4') { const slot = parseInt(k, 10) - 1; if (slot < 4) answer(slot); }
+  } else if (k === 'enter' || k === ' ') {
+    if (G.state === 'title' || G.state === 'over') { ev.preventDefault(); startGame(); }
+  }
+});
+els.snd.addEventListener('click', toggleSound);
+$('btnStart').addEventListener('click', () => startGame());
+$('endAgain').addEventListener('click', () => startGame());
+
+let lastT = performance.now();
+function tick() {
+  try {
+    const tMs = performance.now();
+    const dt = Math.min(0.05, (tMs - lastT) / 1000);
+    lastT = tMs;
+    G.shake = Math.max(0, G.shake - dt);
+    G.flash = Math.max(0, G.flash - dt);
+    if (G.state === 'play') {
+      if (G.phase === 'play') {
+        G.timeLeft -= dt;
+        if (G.timeLeft <= 0) { G.timeLeft = 0; timeoutRound(); }
+      }
+      if (G.phase === 'reveal' && tMs >= G.revealAt) continueRound();
+    }
+    syncHud();
+    draw(tMs / 1000);
+  } catch (err) {
+    try {
+      let el = document.getElementById('loop-err');
+      if (!el) { el = document.createElement('pre'); el.id = 'loop-err'; el.style.cssText = 'position:fixed;left:0;top:0;background:#900;color:#fff;z-index:99999;padding:6px;margin:0;font-size:12px'; document.body.appendChild(el); }
+      el.textContent = 'LOOPERR: ' + (err && err.message);
+    } catch (e2) { }
+  }
+  requestAnimationFrame(tick);
+}
+function fitCanvas() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+$('best').textContent = G.best;
+els.snd.textContent = '♪';
+requestAnimationFrame(tick);
+
+// ------------------------------------------------ 自测(?sim=1 / ?demo=cat)
+function runSim() {
+  const old = G.sound; G.sound = false;
+  let begun = false;
+  function begin() {
+    if (begun) return;
+    begun = true;
+    const seen = {}, src = {};
+    let err = null, rounds = 0;
+    try {
+      startGame();
+      while (G.state === 'play' && rounds < 30) {
+        const d = G.data;
+        seen[G.cat] = (seen[G.cat] || 0) + 1;
+        src[d.source || 'gen'] = (src[d.source || 'gen'] || 0) + 1;
+        const ok = Math.random() < 0.85;
+        let slot = 0;
+        for (let i = 0; i < 4; i++) {
+          if (d.order[i] === d.truth) { slot = ok ? i : (i + 1 + Math.floor(Math.random() * 3)) % 4; break; }
+        }
+        answer(slot);
+        if (G.phase === 'reveal') continueRound();
+        rounds++;
+      }
+      if (G.state === 'play') gameOver();
+    } catch (e) { err = e; }
+    const ok = !err && G.state === 'over' && (src.photo || 0) > 0;
+    const el = document.createElement('pre');
+    el.id = 'sim';
+    el.textContent = (ok ? 'SIM OK ' : 'SIM FAIL ') + JSON.stringify({ state: G.state, rounds: rounds, score: G.score, correct: G.correct, total: G.total, maxCombo: G.maxCombo, seen: seen, src: src, photos: PHOTO_POOL.length, err: err && err.message });
+    el.style.cssText = 'position:fixed;left:0;top:0;background:#000;color:#0f0;z-index:99999;padding:6px;margin:0;font-size:12px;white-space:pre-wrap;max-width:100%';
+    document.body.appendChild(el);
+    window.__FG_SIM__ = ok;
+    G.sound = old;
+  }
+  const t0 = performance.now();
+  const timer = setInterval(function () {
+    if (PHOTO_POOL.length >= 3 || performance.now() - t0 > 5000) { clearInterval(timer); begin(); }
+  }, 100);
+}
+function runDemo(cat, reveal) {
+  startGame(cat || undefined);
+  if (reveal) {
+    const d = G.data;
+    let slot = 0;
+    for (let i = 0; i < 4; i++) if (d.order[i] === d.truth) slot = i;
+    answer(slot);
+  }
+}
+const params = new URLSearchParams(location.search);
+FORCE_PHOTO = !!params.get('photo');
+FREEZE = !!params.get('freeze');
+if (params.get('sim')) runSim();
+if (params.get('demo')) {
+  const dv = params.get('demo') === '1' ? undefined : params.get('demo');
+  if (params.get('waitphoto')) {
+    const t0 = performance.now();
+    (function wait() {
+      if (PHOTO_POOL.length >= 1 || performance.now() - t0 > 5000) runDemo(dv, params.get('reveal') === '1');
+      else setTimeout(wait, 80);
+    })();
+  } else runDemo(dv, params.get('reveal') === '1');
+}
+</script>
+</body>
+</html>
